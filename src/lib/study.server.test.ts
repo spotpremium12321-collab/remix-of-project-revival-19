@@ -42,6 +42,41 @@ const getSpec = (action: string) => {
   return spec;
 };
 
+describe("Student-style science notes", () => {
+  const explanation = "An exothermic rxn has products w/ lower potential energy than reactants, as energy is released from the rxn. Therefore, its enthalpy value is negative.";
+
+  it.each(["focus-note", "photo-markup"])("accepts accurate science terms and student abbreviations in %s without changing the two-sentence structure", (action) => {
+    const spec = getSpec(action);
+    if (!spec.strict) throw new Error("Missing strict note schema");
+    const input = {
+      ...validFocusNote,
+      sections: validFocusNote.sections.map((part) => ({ ...part, interaction: explanation })),
+      ...(action === "photo-markup" ? {
+        comments: validFocusNote.comments.slice(0, 4),
+        lessonNotes: Array.from({ length: 4 }, () => ({
+          heading: "Reaction energy",
+          body: "An <mark>exothermic rxn</mark> releases energy. Its products have <mark>lower potential energy</mark> than reactants. A <mark>transition state</mark> is the energy hump between them.",
+        })),
+      } : {}),
+    };
+    const parsed = spec.strict.parse(input) as typeof validFocusNote;
+    expect(parsed.sections[0]?.interaction).toBe(explanation);
+    expect(spec.strict.safeParse({ ...input, sections: input.sections.map((part) => ({ ...part, interaction: explanation + " The transition state is an energy hump." })) }).success).toBe(false);
+  });
+
+  it("preserves scientific terms and note abbreviations in TRF definitions and knowledge", () => {
+    const spec = getSpec("trf");
+    const input = {
+      ...validTRF,
+      vocabulary: ["Enthalpy: energy released or absorbed by a rxn.", "Transition state: the energy hump between reactants and products."],
+      know: ["I know an exothermic rxn releases energy.", "I also know that products w/ lower potential energy have less energy than reactants."],
+    };
+    const parsed = spec.schema.parse(input) as typeof validTRF;
+    expect(parsed.vocabulary).toEqual(input.vocabulary);
+    expect(parsed.know).toEqual(input.know);
+  });
+});
+
 describe("Focus Note generation rules", () => {
   it("allows four to six allowed Depth & Complexity icon sections", () => {
     const spec = getSpec("focus-note");

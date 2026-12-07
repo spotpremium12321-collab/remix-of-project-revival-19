@@ -1,4 +1,3 @@
 # Current tasks
-- [x] Blend the uploaded essays' claim-example-explanation style into both Focus Note formats.
-- [x] Apply the same simple vocabulary and direct explanations to TRF text.
-- [x] Generate all three formats from an essay sample and run regression tests.
+- [x] Apply the user's ninth-grade chemistry writing reference to Photo Focus Notes, Focus Notes, and TRFs.
+- [x] Verify all three formats preserve scientific terms, note abbreviations, and existing document rules (31 tests passed; generated each format through the workspace).
