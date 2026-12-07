@@ -42,6 +42,30 @@ const getSpec = (action: string) => {
   return spec;
 };
 
+describe("Uploaded student writing reference", () => {
+  it.each(["photo-markup", "focus-note", "trf"])("copies only the reference voice into every %s prose field", (action) => {
+    const { prompt } = getSpec(action);
+    expect(prompt).toContain("COPY THE WRITING STYLE ONLY");
+    expect(prompt).toContain("TOPIC 5.6 RXN ENERGY PROFILE");
+    expect(prompt).toContain("Never copy its chemistry content");
+    expect(prompt).toContain("EVERY prose field");
+    expect(prompt).toContain("MAIN IDEA style");
+    expect(prompt).toContain("definition and comparison style");
+    expect(prompt).toContain("cause-and-effect style");
+    expect(prompt).toContain("SUMMARY style");
+  });
+
+  it("applies the voice to all written TRF fields without changing equation rules", () => {
+    const { prompt } = getSpec("trf");
+    expect(prompt).toContain("initial, vocabulary, know, step descriptions, confusion, and tutorial");
+    expect(prompt).toContain("preserving every required prefix, length limit, and equation format");
+  });
+
+  it.each(["detect", "study"])("does not change unrelated %s generation", (action) => {
+    expect(getSpec(action).prompt).not.toContain("TOPIC 5.6 RXN ENERGY PROFILE");
+  });
+});
+
 describe("Student-style science notes", () => {
   const explanation = "An exothermic rxn has products w/ lower potential energy than reactants, as energy is released from the rxn. Therefore, its enthalpy value is negative.";
 
