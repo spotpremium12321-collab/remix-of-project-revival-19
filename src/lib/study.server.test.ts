@@ -12,7 +12,7 @@ const section = (icon: string) => ({
   heading: "Membrane transport",
   body: focusBody,
   icon,
-  interaction: "These details identify the parts involved in transport. They explain how each part contributes to movement.",
+  interaction: "By identifying the parts involved in transport, you are able to determine how each part contributes to movement.",
   page: 1,
   x: 10,
   y: 10,
@@ -80,9 +80,9 @@ describe("Uploaded student writing reference", () => {
 });
 
 describe("Student-style science notes", () => {
-  const explanation = "An exothermic rxn has products w/ lower potential energy than reactants, as energy is released from the rxn. Therefore, its enthalpy value is negative.";
+  const explanation = "An exothermic rxn has products w/ lower potential energy than reactants, as energy is released from the rxn and its enthalpy value is negative.";
 
-  it.each(["focus-note", "photo-markup"])("accepts accurate science terms and student abbreviations in %s without changing the two-sentence structure", (action) => {
+  it.each(["focus-note", "photo-markup"])("accepts accurate science terms and student abbreviations in a single %s icon sentence", (action) => {
     const spec = getSpec(action);
     if (!spec.strict) throw new Error("Missing strict note schema");
     const input = {
@@ -149,14 +149,14 @@ describe("Focus Note generation rules", () => {
     const spec = getSpec("focus-note");
     if (!spec.strict || !spec.repair) throw new Error("Missing Focus Note repair");
     const sparse = "<ul><li><mark>Area</mark> depends on both side lengths.</li><li>The perimeter constraint gives y = 20 - x.</li><li>The derivative locates critical points.</li></ul>";
-    const input = { ...validFocusNote, sections: [{ ...section("Big Idea"), body: sparse, interaction: "Details: The equation relates area to width. The constraint limits the possible side lengths." }, ...validFocusNote.sections.slice(1)] };
+    const input = { ...validFocusNote, sections: [{ ...section("Big Idea"), body: sparse, interaction: "Details: The equation relates area to width while the constraint limits the possible side lengths." }, ...validFocusNote.sections.slice(1)] };
     const repaired = spec.repair(input) as typeof validFocusNote;
     const result = spec.strict.safeParse(repaired);
     expect(result.error?.issues).toBeUndefined();
     expect(result.success).toBe(true);
     expect(repaired.sections[0]?.body.replace(/<[^>]+>/g, "")).toContain("depends on both side lengths");
     expect(repaired.sections[0]?.body.match(/<mark\b/g)?.length).toBeGreaterThanOrEqual(3);
-    expect(repaired.sections[0]?.interaction).toBe("The equation relates area to width. The constraint limits the possible side lengths.");
+    expect(repaired.sections[0]?.interaction).toBe("The equation relates area to width while the constraint limits the possible side lengths.");
   });
 
   it("highlights most lesson content in every bullet, not just isolated terms", () => {
@@ -168,13 +168,15 @@ describe("Focus Note generation rules", () => {
     expect(result.replace(/<[^>]+>/g, "")).toBe(body.replace(/<[^>]+>/g, ""));
   });
 
-  it("requires exactly two direct lesson sentences for every Focus Note icon", () => {
+  it("requires exactly one direct lesson sentence for every Focus Note icon", () => {
     const spec = getSpec("focus-note");
     if (!spec.strict) throw new Error("Missing strict Focus Note specification");
     const tooLong = { ...section("Big Idea"), interaction: "One sentence. Two sentences. Three sentences." };
     expect(spec.strict.safeParse({ ...validFocusNote, sections: [tooLong, ...validFocusNote.sections.slice(1)] }).success).toBe(false);
-    const tooShort = { ...section("Big Idea"), interaction: "The graph repeats across each interval." };
+    const tooShort = { ...section("Big Idea"), interaction: "The graph repeats across each interval" };
     expect(spec.strict.safeParse({ ...validFocusNote, sections: [tooShort, ...validFocusNote.sections.slice(1)] }).success).toBe(false);
+    const twoSentences = { ...section("Big Idea"), interaction: "The graph repeats across each interval. Its slope changes." };
+    expect(spec.strict.safeParse({ ...validFocusNote, sections: [twoSentences, ...validFocusNote.sections.slice(1)] }).success).toBe(false);
     expect(spec.strict.safeParse(validFocusNote).success).toBe(true);
     const generic = { ...section("Details"), interaction: "Patterns reveals how the graph repeats." };
     expect(spec.strict.safeParse({ ...validFocusNote, sections: [validFocusNote.sections[0], generic, ...validFocusNote.sections.slice(2)] }).success).toBe(false);
@@ -228,11 +230,11 @@ describe("Photo Focus Note rules", () => {
     expect(strict.safeParse({ ...photo, sections: [...photo.sections, section("Details")] }).success).toBe(false);
   });
 
-  it("requires exactly two sentences per Photo Focus Note icon without truncating the second", () => {
-    for (const interaction of ["The graph repeats.", "The graph repeats. Its slope changes. Its values return."]) {
+  it("requires exactly one sentence per Photo Focus Note icon without truncating its explanation", () => {
+    for (const interaction of ["The graph repeats", "The graph repeats. Its slope changes.", "The graph repeats. Its slope changes. Its values return."]) {
       expect(strict.safeParse({ ...photo, sections: [{ ...section("Patterns"), interaction }, ...photo.sections.slice(1)] }).success).toBe(false);
     }
-    const interaction = "The membrane contains specialized proteins that transport particles between regions with different concentrations while maintaining the cell's internal balance. These proteins connect the observed transport methods to the energy requirements described in the lesson.";
+    const interaction = "By using specialized membrane proteins that transport particles between regions with different concentrations while maintaining the cell's internal balance, you are able to determine how the observed transport methods connect to the energy requirements described in the lesson.";
     const input = { ...photo, sections: [{ ...section("Big Idea"), interaction }, ...photo.sections.slice(1)] };
     if (!spec.repair) throw new Error("Missing Photo Focus Note repair");
     const repaired = spec.repair(input) as typeof photo;
