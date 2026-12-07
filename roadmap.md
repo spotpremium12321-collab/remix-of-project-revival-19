@@ -1,4 +1,5 @@
 # Current tasks
+- [x] Apply seventh-grade wording across all generation tools while keeping the user's sentence structures and single-sentence icons; 48 tests passed, all three note formats generated in the workspace, and all four study tools plus rewriting returned checked results from the new biology note.
 - [x] Preserve the user's writing structure and enforce one sentence per icon in Photo Focus Notes and Focus Notes; 41 tests passed and both formats generated through the workspace with five single-sentence icons and no page errors.
 - [x] Match the user's own sentence openings, Notes/Icons/HLQ/Summary progression, and class shortcuts in future note generation; preserve accuracy and document requirements.
 - [x] Run focused tests (41 passed) and generate all three formats from biology notes through the workspace; verify sentence openings and summary progression with no copied calculus content or page errors.

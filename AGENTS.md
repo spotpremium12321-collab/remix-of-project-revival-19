@@ -31,7 +31,7 @@ use the editor.
 
 ## NoteIQ migration
 - The NoteIQ UI is a prebuilt Next.js static export in public/ (no frontend source was provided); `/` serves src/static/noteiq.html verbatim via a server GET handler. Why: rebuilding from minified bundles would lose fidelity.
-- `/api/study` (src/routes/api/study.ts + src/lib/study.server.ts) uses shared writing guidance with field-specific sentence templates for all three note-generation prompts while preserving schemas and repair logic, calling Gemini through the Lovable AI Gateway. Why: consistent student voice across fields without changing document requirements or requiring a Google key.
+- `/api/study` (src/routes/api/study.ts + src/lib/study.server.ts) uses shared writing guidance across every generation action, adapting field-specific sentence templates to each tool while preserving schemas and repair logic, calling Gemini through the Lovable AI Gateway. Why: consistent student voice without changing output structures or requiring a Google key.
 - Document rendering helpers live inside the migrated UI chunk; update the static HTML labels and CSS alongside it to keep hydration and exports consistent.
 - TRF generation returns a study draft with rubric-constrained fields; scores and tutorial participation remain unfilled because they require observed classroom activity.
 - Render TRF math with the bundled KaTeX and capture it as a typeset image in the browser; do not generate fake handwritten evidence.

@@ -62,8 +62,22 @@ describe("Uploaded student writing reference", () => {
     expect(prompt).toContain("existing I know / I also know that prefixes and 2–5 word descriptions");
   });
 
-  it.each(["detect", "study", "rewrite"])("does not change unrelated %s generation", (action) => {
-    expect(getSpec(action).prompt).not.toContain("student's own Tangent Lines and Slopes");
+  it.each(["detect", "photo-markup", "focus-note", "trf", "study", "rewrite"])("uses seventh-grade wording and the same sentence structures in %s", (action) => {
+    const { prompt } = getSpec(action);
+    expect(prompt).toContain("Write as a seventh-grade student across ALL generations");
+    expect(prompt).toContain("Keep the student's exact sentence openings");
+    expect(prompt).toContain("simple everyday words and short, direct explanations");
+    expect(prompt).toContain("By evaluating [method], you are able to determine [result]");
+    expect(prompt).toContain("Never copy its calculus content");
+  });
+
+  it.each(["Flashcards", "5-question quiz", "Tutorial practice", "Test study guide"])("keeps %s in its existing structure with seventh-grade wording", (type) => {
+    const spec = buildRequest("study", { type, notes: [] });
+    if (!spec) throw new Error("Missing study specification");
+    expect(spec.prompt).toContain(`Create study material of type "${type}"`);
+    expect(spec.prompt).toContain("Return exactly 5 items");
+    expect(spec.prompt).toContain("Do not add note-only sections");
+    expect(spec.prompt).toContain("seventh-grade voice");
   });
 
   it.each(["photo-markup", "focus-note", "trf"])("supplies the user's sentence progression and class shortcuts to %s", (action) => {

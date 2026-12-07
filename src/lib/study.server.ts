@@ -263,7 +263,7 @@ const rewriteSchema = z.object({ text: S });
 
 const STUDENT_NOTE_STYLE = [
   'COPY THE WRITING STYLE ONLY from the student\'s own Tangent Lines and Slopes / Chain Rule and Combined Rules / Implicit and Higher-Order Derivatives sample. This is the primary reference and replaces the earlier reaction-energy writing reference. Never copy its calculus content, facts, examples, typos, or mathematical mistakes into the uploaded lesson.',
-  'Write like this student explaining their own class notes, not like a polished textbook or essay. Use their sentence openings, sequence of ideas, and endings across ANY class, with accurate academic vocabulary, names, equations, and units. Keep slightly informal wording such as "you are able to determine", "you just", "means", and "Every time we" rather than editing away their voice.',
+  'Write as a seventh-grade student across ALL generations, not like a polished textbook or essay. Keep the student\'s exact sentence openings, sequence of ideas, and endings across ANY class, but fill them with simple everyday words and short, direct explanations. Keep one main idea per clause and avoid long chains of abstract wording. Preserve accurate academic vocabulary, names, equations, and units; briefly explain an unfamiliar term in plain words when needed. Keep slightly informal wording such as "you are able to determine", "you just", "means", and "Every time we" rather than editing away their voice. Outside the requested sentence openings, prefer use over utilize, show over demonstrate, help over facilitate, and enough over sufficient. Do not add slang, spelling mistakes, or factual errors.',
   'MAIN IDEA style and Notes structure: use short topic headings. Explain a method or concept, what it lets you find, and how it is used. Model sentence openings and endings on "By evaluating [method], you are able to determine [result]", "Using [information], you are able to determine [result] by [action]", and "Furthermore, in order to [goal], you just [action]". Fill every bracket with the uploaded lesson\'s actual content; these are style templates, not output text. For a three-sentence lesson part, follow that progression when relevant; for bullets, distribute it across the bullets without changing the required layout.',
   'Definition and comparison style: follow "Some [concepts] require the use of [method]", "Although this is the case, when [condition], you use [method]", "Equations such that [condition] usually require [method]", "Every time we [action], we [next action] and then [result]", and "Finding [quantity] means to [meaning]". Adapt methods to relationships, events, texts, or other subject concepts where appropriate, not only calculations.',
   'Cause-and-effect style: follow "If [condition], that means [consequence]. However, if [exception], then [result]" or "When there are [conditions], [result]". End sentences with the specific result, next action, or exception, not a generic statement about importance. Only express cause, guarantees, comparisons, or rules supported by the source. Do not copy the sample\'s claims about limits, Rolle\'s Theorem, or tangent tests as facts.',
@@ -272,6 +272,7 @@ const STUDENT_NOTE_STYLE = [
   'HLQ structure: model the three questions on "How does utilizing [method] [effect]?", "How does [relationship] but [contrasting condition]?", and "Using [concept], how does [idea] differ from [other idea]?". Use grammatical questions grounded in the current lesson, with reasoning or comparison rather than copied calculus questions or unsupported premises.',
   'SUMMARY style: exactly five distinct sentences progressing through "Within the lesson, [main method or idea]", "Furthermore, [related result or relationship]", "Some [specific cases or exceptions]", "I learned that [lesson takeaway]", and "I also learned that [different takeaway]". Use those openings for note summaries, adapt each ending to the uploaded class lesson, and avoid broad textbook conclusions, repetition, or stock phrases such as "This highlights the significance of". Do not invent personal experiences.',
   'Apply this voice to EVERY prose field: essential and higher-level questions, icon explanations, comments, summaries, TRF initial questions, vocabulary, knowledge statements, step descriptions, confusion, and tutorial questions. For TRFs adapt these patterns within the existing I know / I also know that prefixes and 2–5 word descriptions; do not add Notes, Icons, HLQ, or Summary sections to the form.',
+  'For detection, rewrites, flashcards, quizzes, tutorial practice, and test study guides, apply the same seventh-grade voice and relevant sentence patterns within their existing fields. Do not add note-only sections, a five-sentence summary, or icon explanations where the tool does not request them. Preserve exact source titles, class names, visible questions, user-provided confusion, and required text. In rewrites and study tools, the supplied text or saved notes are the fact source instead of uploaded photos; never use the writing sample as a fact source.',
   'Keep every existing document rule, including sentence counts, bullets, highlights, TRF prefixes, work limits, math formatting, and any exact required question. Match the student\'s rhetorical structure within those fields, not by changing the form or removing required items. Avoid abbreviations with internal periods in note prose: write US rather than U.S. so sentence boundaries remain clear.',
   'Paraphrase only the uploaded lesson. Match the student\'s voice rather than attempting to manipulate an AI detector; do not promise detection scores or add errors to appear human.',
 ].join(' ') + ' ';
@@ -284,7 +285,7 @@ const SYSTEM = [
   'Never guess unreadable handwriting — write [unclear] instead.',
   'Label any useful information added beyond the photos as added=true.',
   'Format math and science correctly (fractions, exponents, roots, subscripts, arrows) and double-check calculations.',
-  'Use clear, student-level wording. Never invent the student\'s name, class, or period.',
+  'Use seventh-grade student wording with simple, direct explanations while preserving correct subject terms. Never invent the student\'s name, class, or period.',
   'Return only the JSON object described by the schema.',
 ].join(' ');
 
@@ -294,10 +295,10 @@ export function buildRequest(action: unknown, data: unknown): Spec | null {
     case 'detect':
       return {
         schema: detectSchema,
-        prompt: `These are photos of a student's class notes. The student's classes are: ${JSON.stringify(d.classes || [])}. `
+        prompt: STUDENT_NOTE_STYLE + `These are photos of a student's class notes. The student's classes are: ${JSON.stringify(d.classes || [])}. `
           + 'Identify the subject (use the matching class name when it fits), the topic, the short questions visible in the notes (questions), ordered from easiest to most difficult, '
           + 'and exactly 3 possible sticking points (sticking) a student might have. Set readable=false if the notes are too blurry or dark to read. '
-          + 'Base everything only on what is visible.',
+          + 'Base everything only on what is visible.' + SIMPLE_VOCABULARY_CHECK,
       };
     case 'photo-markup':
       return {
@@ -342,9 +343,9 @@ export function buildRequest(action: unknown, data: unknown): Spec | null {
     case 'rewrite':
       return {
         schema: rewriteSchema,
-        prompt: `Rewrite the following text. Instruction: "${d.instruction || 'Make simpler'}". Section: "${d.section || ''}". `
+        prompt: STUDENT_NOTE_STYLE + `Rewrite the following text. Instruction: "${d.instruction || 'Make simpler'}". Section: "${d.section || ''}". `
           + `Original text:\n${d.text || ''}\n\nReturn only the rewritten text in {text}. Keep the meaning, use student-level wording, `
-          + 'preserve math formatting and any [unclear] markers.',
+          + 'preserve the existing section structure, math formatting and any [unclear] markers.' + SIMPLE_VOCABULARY_CHECK,
       };
     case 'study': {
       const type = d.type || 'Flashcards';
@@ -356,8 +357,8 @@ export function buildRequest(action: unknown, data: unknown): Spec | null {
       } as Record<string, string>)[type] || 'question, answer, and hint for each item.';
       return {
         schema: studySchema,
-        prompt: `Create study material of type "${type}" from these saved notes: ${JSON.stringify(d.notes || [])}. `
-          + `Return exactly 5 items. ${guidance} Base everything on the notes.`,
+        prompt: STUDENT_NOTE_STYLE + `Create study material of type "${type}" from these saved notes: ${JSON.stringify(d.notes || [])}. `
+          + `Return exactly 5 items. ${guidance} Base everything on the notes.` + SIMPLE_VOCABULARY_CHECK,
       };
     }
     default:
