@@ -46,12 +46,12 @@ describe("Uploaded student writing reference", () => {
   it.each(["photo-markup", "focus-note", "trf"])("copies only the reference voice into every %s prose field", (action) => {
     const { prompt } = getSpec(action);
     expect(prompt).toContain("COPY THE WRITING STYLE ONLY");
-    expect(prompt).toContain("TOPIC 5.6 RXN ENERGY PROFILE");
-    expect(prompt).toContain("Never copy its chemistry content");
+    expect(prompt).toContain("student's own Tangent Lines and Slopes");
+    expect(prompt).toContain("Never copy its calculus content");
     expect(prompt).toContain("EVERY prose field");
     expect(prompt).toContain("MAIN IDEA style");
-    expect(prompt).toContain("definition and comparison style");
-    expect(prompt).toContain("cause-and-effect style");
+    expect(prompt).toContain("Definition and comparison style");
+    expect(prompt).toContain("Cause-and-effect style");
     expect(prompt).toContain("SUMMARY style");
   });
 
@@ -59,10 +59,23 @@ describe("Uploaded student writing reference", () => {
     const { prompt } = getSpec("trf");
     expect(prompt).toContain("initial, vocabulary, know, step descriptions, confusion, and tutorial");
     expect(prompt).toContain("preserving every required prefix, length limit, and equation format");
+    expect(prompt).toContain("existing I know / I also know that prefixes and 2–5 word descriptions");
   });
 
-  it.each(["detect", "study"])("does not change unrelated %s generation", (action) => {
-    expect(getSpec(action).prompt).not.toContain("TOPIC 5.6 RXN ENERGY PROFILE");
+  it.each(["detect", "study", "rewrite"])("does not change unrelated %s generation", (action) => {
+    expect(getSpec(action).prompt).not.toContain("student's own Tangent Lines and Slopes");
+  });
+
+  it.each(["photo-markup", "focus-note", "trf"])("supplies the user's sentence progression and class shortcuts to %s", (action) => {
+    const { prompt } = getSpec(action);
+    expect(prompt).toContain("By evaluating [method], you are able to determine [result]");
+    expect(prompt).toContain("Although this is the case, when [condition], you use [method]");
+    expect(prompt).toContain("Every time we [action], we [next action] and then [result]");
+    expect(prompt).toContain("horizontal tangent -> HT");
+    expect(prompt).toContain("vertical tangent -> VT");
+    expect(prompt).toContain("reaction -> rxn in chemistry");
+    expect(prompt).toContain("Within the lesson, [main method or idea]");
+    expect(prompt).toContain("How does utilizing [method] [effect]?");
   });
 });
 
