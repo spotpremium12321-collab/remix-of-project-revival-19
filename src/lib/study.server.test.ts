@@ -71,6 +71,13 @@ describe("Uploaded student writing reference", () => {
     expect(prompt).toContain("Never copy its calculus content");
   });
 
+  it.each(["detect", "photo-markup", "focus-note", "trf", "study", "rewrite"])("puts simple, short sentences first in %s", (action) => {
+    const { prompt } = getSpec(action);
+    expect(prompt).toContain("SIMPLE IS KEY: this beats every other style rule");
+    expect(prompt).toContain("about 8–16 words, with one idea only");
+    expect(prompt).toContain("split any sentence over about 16 words");
+  });
+
   it.each(["Flashcards", "5-question quiz", "Tutorial practice", "Test study guide"])("keeps %s in its existing structure with seventh-grade wording", (type) => {
     const spec = buildRequest("study", { type, notes: [] });
     if (!spec) throw new Error("Missing study specification");
