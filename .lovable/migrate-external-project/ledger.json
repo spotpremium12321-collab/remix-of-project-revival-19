@@ -1,0 +1,9 @@
+[
+ {"capability":"code (compiled web app)","source":"Next.js static export","outcome":"served as-is from public/ with / returning the original HTML","status":"migrated","next_action":"none; original frontend source code was not in the archive"},
+ {"capability":"AI endpoint /api/study","source":"Node handler + Google Gemini (AI SDK)","outcome":"TanStack server route on Lovable AI Gateway (Gemini model), same actions, schemas, repair and error messages","status":"migrated","next_action":"verify one live call"},
+ {"capability":"daily AI limit","source":"in-memory counter (AI_DAILY_LIMIT, default 150)","outcome":"kept as per-instance counter","status":"migrated","next_action":"none"},
+ {"capability":"schema / records","source":"none (browser storage only)","outcome":"not applicable","status":"verified","next_action":"none"},
+ {"capability":"auth identities","source":"none (no login)","outcome":"not applicable","status":"verified","next_action":"none"},
+ {"capability":"secrets","source":"GOOGLE_GENERATIVE_AI_API_KEY, GEMINI_MODEL","outcome":"replaced by built-in Lovable AI key; no user key needed","status":"migrated","next_action":"none"},
+ {"capability":"PWA service worker / manifest","source":"sw.js, manifest.webmanifest","outcome":"copied","status":"migrated","next_action":"none"}
+]

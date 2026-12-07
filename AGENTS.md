@@ -28,3 +28,15 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## NoteIQ migration
+- The NoteIQ UI is a prebuilt Next.js static export in public/ (no frontend source was provided); `/` serves src/static/noteiq.html verbatim via a server GET handler. Why: rebuilding from minified bundles would lose fidelity.
+- `/api/study` (src/routes/api/study.ts + src/lib/study.server.ts) keeps the original prompts, schemas and repair logic, calling Gemini through the Lovable AI Gateway. Why: no user-supplied Google key needed.
+- Document rendering helpers live inside the migrated UI chunk; update the static HTML labels and CSS alongside it to keep hydration and exports consistent.
+- TRF generation returns a study draft with rubric-constrained fields; scores and tutorial participation remain unfilled because they require observed classroom activity.
+- Render TRF math with the bundled KaTeX and capture it as a typeset image in the browser; do not generate fake handwritten evidence.
+- AI output schemas use homogeneous arrays with local validation for position-specific rules, because Gemini rejects tuple-style JSON Schema items arrays.
+- Photo Focus Note output separates icon explanations from lesson parts so their independent counts and layout remain enforceable.
+- Focus Note highlight repair enforces substantial word coverage per bullet or lesson part, not just mark counts; preserve source wording and distinct section colors so sparse AI highlighting cannot slip through.
+- TRF Word export embeds the rendered form pages to preserve rubric borders and math placement exactly.
+- TRF pages overlay editable fields and native typeset work on asset-backed template images; capture the whole pages for export, not the Work area separately, so both arrow markers stay visible.

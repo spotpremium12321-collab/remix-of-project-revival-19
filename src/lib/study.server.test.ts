@@ -1,0 +1,282 @@
+import { describe, expect, it } from "vitest";
+import { z } from "zod";
+import { buildRequest, highlightCoverage } from "./study.server";
+
+const focusBody = `<ul>
+  <li><mark data-color="yellow">Cell membranes</mark> regulate <mark data-color="yellow">transport</mark> while <mark data-color="yellow">selective permeability</mark> controls movement.</li>
+  <li><mark data-color="yellow">Passive transport</mark> needs <mark data-color="yellow">no energy</mark> and <mark data-color="yellow">diffusion</mark> follows a gradient.</li>
+  <li><mark data-color="yellow">Active transport</mark> uses <mark data-color="yellow">energy</mark> when <mark data-color="yellow">protein pumps</mark> move particles.</li>
+</ul>`;
+
+const section = (icon: string) => ({
+  heading: "Membrane transport",
+  body: focusBody,
+  icon,
+  interaction: "These details identify the parts involved in transport. They explain how each part contributes to movement.",
+  page: 1,
+  x: 10,
+  y: 10,
+  w: 50,
+  h: 20,
+  added: false,
+});
+
+const icons = ["Big Idea", "Details", "Patterns", "Unanswered Questions", "Rules", "Trends"];
+const validFocusNote = {
+  question: "How do cells control movement across membranes?",
+  highLevelQuestions: ["Why does transport matter?", "What patterns connect the methods?", "How might a cell respond to change?"],
+  sections: icons.map(section),
+  comments: icons.slice(0, 5).map((label) => ({ label, text: "Connect this detail to the essential question.", color: "blue" })),
+  summary: [
+    "Cells regulate materials through their membranes.",
+    "Passive and active transport use different energy requirements.",
+    "Proteins and concentration gradients affect particle movement.",
+    "I learned that membrane structure supports transport.",
+    "I also learned that transport methods maintain cell balance.",
+  ],
+};
+
+const getSpec = (action: string) => {
+  const spec = buildRequest(action, { subject: "Biology", topic: "Membranes" });
+  if (!spec) throw new Error(`Missing ${action} specification`);
+  return spec;
+};
+
+describe("Focus Note generation rules", () => {
+  it("allows four to six allowed Depth & Complexity icon sections", () => {
+    const spec = getSpec("focus-note");
+    expect(spec.schema.safeParse(validFocusNote).success).toBe(true);
+    expect(spec.schema.safeParse({ ...validFocusNote, sections: validFocusNote.sections.slice(0, 4) }).success).toBe(true);
+    expect(spec.schema.safeParse({ ...validFocusNote, sections: validFocusNote.sections.slice(0, 3) }).success).toBe(false);
+    expect(spec.schema.safeParse({ ...validFocusNote, sections: [...validFocusNote.sections, section("Ethics")] }).success).toBe(false);
+  });
+
+  it("rejects icons outside the six requested choices", () => {
+    const spec = getSpec("focus-note");
+    for (const icon of ["Language of the Discipline", "Ethics", "Multiple Perspectives", "Over Time", "Across Disciplines"]) {
+      expect(spec.schema.safeParse({ ...validFocusNote, sections: [section(icon), ...validFocusNote.sections.slice(1)] }).success).toBe(false);
+    }
+  });
+
+  it("rejects repeated icons instead of counting them as different thinking tools", () => {
+    const spec = getSpec("focus-note");
+    const sections = validFocusNote.sections.map((item, index) => ({ ...item, icon: index === 1 ? "Big Idea" : item.icon }));
+    expect(spec.schema.safeParse({ ...validFocusNote, sections }).success).toBe(false);
+  });
+
+  it("requires three to five bullets with at least three highlights per bullet after repair", () => {
+    const spec = getSpec("focus-note");
+    if (!spec.strict) throw new Error("Missing strict Focus Note specification");
+    const oneHighlight = "<ul><li><mark>One phrase</mark> is highlighted but another is not.</li><li><mark>Two</mark> and <mark>three</mark>.</li><li><mark>Four</mark> and <mark>five</mark>.</li></ul>";
+    expect(spec.strict.safeParse({ ...validFocusNote, sections: [{ ...section("Big Idea"), body: oneHighlight }, ...validFocusNote.sections.slice(1)] }).success).toBe(false);
+    const sixBullets = `<ul>${Array.from({ length: 6 }, () => "<li><mark>First phrase</mark> and <mark>second phrase</mark>.</li>").join("")}</ul>`;
+    expect(spec.strict.safeParse({ ...validFocusNote, sections: [{ ...section("Big Idea"), body: sixBullets }, ...validFocusNote.sections.slice(1)] }).success).toBe(false);
+  });
+
+  it("repairs sparse highlights without changing the lesson wording", () => {
+    const spec = getSpec("focus-note");
+    if (!spec.strict || !spec.repair) throw new Error("Missing Focus Note repair");
+    const sparse = "<ul><li><mark>Area</mark> depends on both side lengths.</li><li>The perimeter constraint gives y = 20 - x.</li><li>The derivative locates critical points.</li></ul>";
+    const input = { ...validFocusNote, sections: [{ ...section("Big Idea"), body: sparse, interaction: "Details: The equation relates area to width. The constraint limits the possible side lengths." }, ...validFocusNote.sections.slice(1)] };
+    const repaired = spec.repair(input) as typeof validFocusNote;
+    const result = spec.strict.safeParse(repaired);
+    expect(result.error?.issues).toBeUndefined();
+    expect(result.success).toBe(true);
+    expect(repaired.sections[0]?.body.replace(/<[^>]+>/g, "")).toContain("depends on both side lengths");
+    expect(repaired.sections[0]?.body.match(/<mark\b/g)?.length).toBeGreaterThanOrEqual(3);
+    expect(repaired.sections[0]?.interaction).toBe("The equation relates area to width. The constraint limits the possible side lengths.");
+  });
+
+  it("highlights most lesson content in every bullet, not just isolated terms", () => {
+    const spec = getSpec("focus-note");
+    const body = "<ul><li>Cells regulate movement across membranes through selective permeability and specialized transport proteins.</li><li>Passive transport follows concentration gradients without requiring additional cellular energy for movement.</li><li>Active transport requires energy to move particles against their concentration gradient.</li></ul>";
+    const repaired = spec.repair?.({ ...validFocusNote, sections: [{ ...section("Details"), body }] }) as typeof validFocusNote;
+    const result = repaired.sections[0]?.body ?? "";
+    for (const bullet of result.match(/<li>[\s\S]*?<\/li>/g) ?? []) expect(highlightCoverage(bullet)).toBeGreaterThanOrEqual(0.7);
+    expect(result.replace(/<[^>]+>/g, "")).toBe(body.replace(/<[^>]+>/g, ""));
+  });
+
+  it("requires exactly two direct lesson sentences for every Focus Note icon", () => {
+    const spec = getSpec("focus-note");
+    if (!spec.strict) throw new Error("Missing strict Focus Note specification");
+    const tooLong = { ...section("Big Idea"), interaction: "One sentence. Two sentences. Three sentences." };
+    expect(spec.strict.safeParse({ ...validFocusNote, sections: [tooLong, ...validFocusNote.sections.slice(1)] }).success).toBe(false);
+    const tooShort = { ...section("Big Idea"), interaction: "The graph repeats across each interval." };
+    expect(spec.strict.safeParse({ ...validFocusNote, sections: [tooShort, ...validFocusNote.sections.slice(1)] }).success).toBe(false);
+    expect(spec.strict.safeParse(validFocusNote).success).toBe(true);
+    const generic = { ...section("Details"), interaction: "Patterns reveals how the graph repeats." };
+    expect(spec.strict.safeParse({ ...validFocusNote, sections: [validFocusNote.sections[0], generic, ...validFocusNote.sections.slice(2)] }).success).toBe(false);
+  });
+
+  it("rejects malformed number-word equations in lesson prose", () => {
+    const spec = getSpec("focus-note");
+    const malformed = { ...section("Big Idea"), interaction: "The equation equals 1twox - 33." };
+    expect(spec.schema.safeParse({ ...validFocusNote, sections: [malformed, ...validFocusNote.sections.slice(1)] }).success).toBe(false);
+    const misspelled = { ...section("Big Idea"), interaction: "The example uses 1five x squard + four x." };
+    expect(spec.schema.safeParse({ ...validFocusNote, sections: [misspelled, ...validFocusNote.sections.slice(1)] }).success).toBe(false);
+  });
+
+  it("requires all three higher-level connecting questions", () => {
+    const spec = getSpec("focus-note");
+    expect(spec.schema.safeParse({ ...validFocusNote, highLevelQuestions: ["Only one question?"] }).success).toBe(false);
+  });
+
+  it("requires five summary sentences with the requested final prefixes", () => {
+    const spec = getSpec("focus-note");
+    expect(spec.schema.safeParse({ ...validFocusNote, summary: ["One.", "Two."] }).success).toBe(false);
+    expect(spec.schema.safeParse({ ...validFocusNote, summary: validFocusNote.summary.map((line, index) => index === 3 ? "I can explain transport." : line) }).success).toBe(false);
+    expect(spec.schema.safeParse({ ...validFocusNote, summary: validFocusNote.summary.map((line, index) => index === 4 ? "I understand gradients." : line) }).success).toBe(false);
+  });
+
+  it("omits an applying-learning activity from generated output", () => {
+    const spec = getSpec("focus-note");
+    const parsed = spec.schema.parse({ ...validFocusNote, application: "Complete an extra activity." }) as Record<string, unknown>;
+    expect(parsed).not.toHaveProperty("application");
+  });
+});
+
+describe("Photo Focus Note rules", () => {
+  const spec = getSpec("photo-markup");
+  if (!spec.strict) throw new Error("Missing strict Photo Focus Note specification");
+  const strict = spec.strict;
+  const lessonNote = {
+    heading: "Ionic lattice",
+    body: "<mark data-color=\"blue\">Alternating ions</mark> form a grid. <mark data-color=\"blue\">Opposite charges</mark> attract neighboring ions. This <mark data-color=\"blue\">structure</mark> explains the lesson example.",
+  };
+  const photo = {
+    ...validFocusNote,
+    comments: validFocusNote.comments.slice(0, 4),
+    lessonNotes: Array.from({ length: 4 }, () => lessonNote),
+  };
+
+  it("allows four to six distinct icons", () => {
+    expect(strict.safeParse(photo).success).toBe(true);
+    expect(strict.safeParse({ ...photo, sections: photo.sections.slice(0, 4) }).success).toBe(true);
+    expect(strict.safeParse({ ...photo, sections: photo.sections.slice(0, 3) }).success).toBe(false);
+    expect(strict.safeParse({ ...photo, sections: [...photo.sections, section("Details")] }).success).toBe(false);
+  });
+
+  it("requires exactly two sentences per Photo Focus Note icon without truncating the second", () => {
+    for (const interaction of ["The graph repeats.", "The graph repeats. Its slope changes. Its values return."]) {
+      expect(strict.safeParse({ ...photo, sections: [{ ...section("Patterns"), interaction }, ...photo.sections.slice(1)] }).success).toBe(false);
+    }
+    const interaction = "The membrane contains specialized proteins that transport particles between regions with different concentrations while maintaining the cell's internal balance. These proteins connect the observed transport methods to the energy requirements described in the lesson.";
+    const input = { ...photo, sections: [{ ...section("Big Idea"), interaction }, ...photo.sections.slice(1)] };
+    if (!spec.repair) throw new Error("Missing Photo Focus Note repair");
+    const repaired = spec.repair(input) as typeof photo;
+    expect(repaired.sections[0]?.interaction).toBe(interaction);
+    expect(strict.safeParse(repaired).success).toBe(true);
+  });
+
+  it("requires exactly four separate numbered lesson notes", () => {
+    expect(strict.safeParse({ ...photo, lessonNotes: photo.lessonNotes.slice(0, 3) }).success).toBe(false);
+    expect(strict.safeParse({ ...photo, lessonNotes: [...photo.lessonNotes, lessonNote] }).success).toBe(false);
+  });
+
+  it("highlights most content in each Photo Focus Note lesson part with varied section colors", () => {
+    const body = "Positive and negative ions alternate throughout the lattice structure. Opposite charges attract neighboring ions and keep the structure stable. The repeating arrangement explains the properties observed in ionic compounds.";
+    const repaired = spec.repair?.({ ...photo, lessonNotes: photo.lessonNotes.map((part) => ({ ...part, body })) }) as typeof photo;
+    for (const part of repaired.lessonNotes) {
+      expect(highlightCoverage(part.body)).toBeGreaterThanOrEqual(0.7);
+      expect(part.body.replace(/<[^>]+>/g, "")).toBe(body);
+    }
+    expect(new Set(repaired.lessonNotes.map((part) => part.body.match(/data-color="([^"]+)"/)?.[1])).size).toBe(4);
+    expect(strict.safeParse(repaired).success).toBe(true);
+  });
+
+  it("requires exactly three sentences and three highlights in every lesson note", () => {
+    const twoSentences = { heading: "Ionic lattice", body: "<mark>One idea</mark> is here. <mark>Another idea</mark> follows." };
+    expect(strict.safeParse({ ...photo, lessonNotes: [twoSentences, ...photo.lessonNotes.slice(1)] }).success).toBe(false);
+    const oneHighlight = { heading: "Ionic lattice", body: "<mark>One idea</mark> is here. Another idea follows. A third idea finishes it." };
+    expect(strict.safeParse({ ...photo, lessonNotes: [oneHighlight, ...photo.lessonNotes.slice(1)] }).success).toBe(false);
+  });
+
+  it("requires three higher-level questions", () => {
+    expect(strict.safeParse({ ...photo, highLevelQuestions: [] }).success).toBe(false);
+  });
+
+  it("requires the same five-sentence reflection structure", () => {
+    expect(strict.safeParse({ ...photo, summary: photo.summary.slice(0, 4) }).success).toBe(false);
+    expect(strict.safeParse({ ...photo, summary: photo.summary.map((line, index) => index === 4 ? "I understand the lattice." : line) }).success).toBe(false);
+  });
+});
+
+const validTRF = {
+  topic: "Optimization",
+  initial: "Find the maximum area.",
+  source: "Calculus note",
+  question: "How do derivatives locate a maximum?",
+  vocabulary: ["Derivative: instantaneous rate of change.", "Maximum: largest value in a domain."],
+  know: ["I know that area depends on the side lengths.", "I also know that a derivative gives the slope."],
+  steps: [
+    { work: "$A=x(10-x)$", description: "Write area function" },
+    { work: "$A'=10-2x$", description: "Differentiate both sides" },
+    { work: "$10-2x=0$", description: "Solve for x" },
+  ],
+  confusion: "Review how to verify that the critical point is a maximum.",
+  tutorial: "How can I verify a maximum using the second derivative?",
+};
+
+describe("TRF study draft rules", () => {
+  const spec = getSpec("trf");
+
+  it("sends a homogeneous knowledge array supported by Gemini", () => {
+    const json = z.toJSONSchema(spec.schema, { target: "draft-7" });
+    const knowledge = json.properties?.["know"];
+    if (!knowledge || typeof knowledge === "boolean") throw new Error("Missing knowledge schema");
+    expect(knowledge.items).toEqual({ type: "string", minLength: 1 });
+    expect(knowledge.minItems).toBe(2);
+    expect(knowledge.maxItems).toBe(2);
+  });
+
+  it("accepts a complete draft", () => {
+    expect(spec.schema.safeParse(validTRF).success).toBe(true);
+  });
+
+  it("always requires a usable initial question", () => {
+    expect(spec.schema.safeParse({ ...validTRF, initial: "[unclear]" }).success).toBe(false);
+    expect(spec.schema.safeParse({ ...validTRF, initial: "" }).success).toBe(false);
+  });
+
+  it("limits topic to one or two words", () => {
+    expect(spec.schema.safeParse({ ...validTRF, topic: "Maximum Area" }).success).toBe(true);
+    expect(spec.schema.safeParse({ ...validTRF, topic: "Finding Maximum Rectangle Area" }).success).toBe(false);
+  });
+
+  it("requires a note source", () => {
+    expect(spec.schema.safeParse({ ...validTRF, source: "Calculus" }).success).toBe(false);
+  });
+
+  it("requires exactly two vocabulary definitions", () => {
+    expect(spec.schema.safeParse({ ...validTRF, vocabulary: [validTRF.vocabulary[0]] }).success).toBe(false);
+  });
+
+  it("requires both requested knowledge prefixes", () => {
+    expect(spec.schema.safeParse({ ...validTRF, know: ["Area is length times width.", validTRF.know[1]] }).success).toBe(false);
+    expect(spec.schema.safeParse({ ...validTRF, know: [validTRF.know[0], "I know the slope."] }).success).toBe(false);
+  });
+
+  it("requires exactly three steps of two to five words", () => {
+    expect(spec.schema.safeParse({ ...validTRF, steps: validTRF.steps.slice(0, 2) }).success).toBe(false);
+    expect(spec.schema.safeParse({ ...validTRF, steps: [...validTRF.steps, validTRF.steps[0]] }).success).toBe(false);
+    const oneWord = validTRF.steps.map((step) => ({ ...step, description: "Differentiate" }));
+    const sixWords = validTRF.steps.map((step) => ({ ...step, description: "Now solve this equation for x" }));
+    expect(spec.schema.safeParse({ ...validTRF, steps: oneWord }).success).toBe(false);
+    expect(spec.schema.safeParse({ ...validTRF, steps: sixWords }).success).toBe(false);
+  });
+
+  it("requires short, reviewable work instead of unclear markers or overflowing environments", () => {
+    const unclear = validTRF.steps.map((step) => ({ ...step, work: "[unclear]" }));
+    expect(spec.schema.safeParse({ ...validTRF, steps: unclear }).success).toBe(false);
+    const aligned = validTRF.steps.map((step) => ({ ...step, work: "$\\begin{aligned}20-2x&=0\\\\x&=10\\end{aligned}$" }));
+    expect(spec.schema.safeParse({ ...validTRF, steps: aligned }).success).toBe(false);
+    const long = validTRF.steps.map((step) => ({ ...step, work: `$${"x+".repeat(91)}x$` }));
+    expect(spec.schema.safeParse({ ...validTRF, steps: long }).success).toBe(false);
+  });
+
+  it("does not return fabricated rubric scores or participation", () => {
+    const parsed = spec.schema.parse({ ...validTRF, score: 50, participated: true });
+    expect(parsed).not.toHaveProperty("score");
+    expect(parsed).not.toHaveProperty("participated");
+  });
+});
