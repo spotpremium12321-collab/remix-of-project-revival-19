@@ -229,10 +229,10 @@ export function repairPhotoMarkup(o: any) {
     .split(/(?<=[.!?])\s+/).map((line: string) => compact(line, 280)).filter(Boolean);
   summary = summary.filter((line, index) => summary.findIndex((other) => other.toLowerCase().replace(/[^a-z0-9]/g, '') === line.toLowerCase().replace(/[^a-z0-9]/g, '')) === index).slice(0, 5);
   const fill = [
-    `The ${sections[0]?.heading || 'first section'} records an important idea from the source notes.`,
-    `The ${sections[1]?.heading || 'next section'} adds a related detail.`,
-    `The ${sections[2]?.heading || 'final section'} connects another example from the page.`,
-    'I can use these notes to explain the topic more clearly.',
+    `Within the lesson, we went over ${sections[0]?.heading || 'the main idea'}.`,
+    `Furthermore, we also looked at ${sections[1]?.heading || 'a related idea'}.`,
+    `Some examples were about ${sections[2]?.heading || 'another part of the notes'}.`,
+    'I learned that these ideas connect to each other.',
   ];
   let index = 0;
   while (summary.length < 5) {
