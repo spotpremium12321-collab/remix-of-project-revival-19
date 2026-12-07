@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { buildRequest, highlightCoverage } from "./study.server";
+import { buildRequest, highlightCoverage, extractVoiceLines, applyVoiceLines, acceptVoiceLine } from "./study.server";
 
 const focusBody = `<ul>
   <li><mark data-color="yellow">Cell membranes</mark> regulate <mark data-color="yellow">transport</mark> while <mark data-color="yellow">selective permeability</mark> controls movement.</li>
@@ -74,7 +74,7 @@ describe("Uploaded student writing reference", () => {
   it.each(["photo-markup", "focus-note"])("writes %s notes like the one-sentence icons", (action) => {
     const { prompt } = getSpec(action);
     expect(prompt).toContain("WRITE NOTES LIKE THE ICONS");
-    expect(prompt).toContain("about 8–14 words that states one lesson fact");
+    expect(prompt).toContain("one student note sentence of about 12–24 words");
     expect(prompt).toContain("Do not list worked answers, plugged-in numbers, or step-by-step results");
   });
 
@@ -82,11 +82,11 @@ describe("Uploaded student writing reference", () => {
     expect(getSpec(action).prompt).not.toContain("WRITE NOTES LIKE THE ICONS");
   });
 
-  it.each(["detect", "photo-markup", "focus-note", "trf", "study", "rewrite"])("puts simple, short sentences first in %s", (action) => {
+  it.each(["detect", "photo-markup", "focus-note", "trf", "study", "rewrite"])("puts simple words in full student sentences first in %s", (action) => {
     const { prompt } = getSpec(action);
-    expect(prompt).toContain("SIMPLE IS KEY: this beats every other style rule");
-    expect(prompt).toContain("about 8–16 words, with one idea only");
-    expect(prompt).toContain("split any sentence over about 16 words");
+    expect(prompt).toContain("SIMPLE IS KEY, BUT NOT CHOPPY: this beats every other style rule");
+    expect(prompt).toContain("full student note sentences of about 12–24 words, not short choppy fact lines");
+    expect(prompt).toContain("join any choppy fact line under about 10 words");
   });
 
   it.each(["Flashcards", "5-question quiz", "Tutorial practice", "Test study guide"])("keeps %s in its existing structure with seventh-grade wording", (type) => {
@@ -387,5 +387,39 @@ describe("TRF study draft rules", () => {
     const parsed = spec.schema.parse({ ...validTRF, score: 50, participated: true });
     expect(parsed).not.toHaveProperty("score");
     expect(parsed).not.toHaveProperty("participated");
+  });
+});
+
+describe("Student-voice rewrite pass", () => {
+  const note = {
+    question: "How do cells move things across the membrane?",
+    sections: [{ heading: "Transport", body: '<ul><li><mark data-color="yellow">Diffusion moves particles</mark> from high to low.</li></ul>', icon: "Rules", interaction: "Active transport needs ATP." }],
+    highLevelQuestions: ["How does ATP help active transport?"],
+    summary: ["Within the lesson, we went over transport.", "Furthermore, water moves in osmosis.", "Some cells swell.", "I learned that diffusion needs no energy.", "I also learned that pumps need ATP."],
+  };
+
+  it("rewrites every note line and keeps the bullet layout", () => {
+    const slots = extractVoiceLines(note);
+    expect(slots).toHaveLength(9);
+    const lines = slots.map((slot) => slot.kind === "bullet"
+      ? 'By looking at the <mark data-color="yellow">concentration</mark>, you are able to see <mark data-color="yellow">particles move from high to low</mark> w/o energy.'
+      : slot.kind === "question" ? "How does it work?" : slot.text.replace(/\.$/, " so it is in the notes."));
+    const out = applyVoiceLines(note, slots, lines);
+    expect(out.sections[0].body).toMatch(/^<ul><li>By looking at the <mark/);
+    expect(out.sections[0].body).toMatch(/<\/li><\/ul>$/);
+    expect(out.sections[0].interaction).toBe("Active transport needs ATP so it is in the notes.");
+    expect(out.summary[3]).toMatch(/^I learned that/);
+  });
+
+  it("keeps the original line when a rewrite breaks the field's rules", () => {
+    expect(acceptVoiceLine({ text: "Pumps need ATP.", kind: "sentence" }, "Pumps need ATP. They push ions.")).toBe("Pumps need ATP.");
+    expect(acceptVoiceLine({ text: "I learned that pumps need ATP.", kind: "summary", prefix: "I learned that" }, "Pumps need ATP to work.")).toBe("I learned that pumps need ATP.");
+    expect(acceptVoiceLine({ text: '<mark data-color="blue">A</mark> b <mark data-color="blue">c</mark>.', kind: "bullet" }, "No highlights at all here.")).toContain("<mark");
+    expect(acceptVoiceLine({ text: "Why?", kind: "question" }, "This is not a question.")).toBe("Why?");
+  });
+
+  it("never rewrites the exact required lab question", () => {
+    const lab = { ...note, question: "How is the volume of gas produced in a vinegar and tablet reaction systematically tested and measured?" };
+    expect(extractVoiceLines(lab).some((slot) => slot.text === lab.question)).toBe(false);
   });
 });
