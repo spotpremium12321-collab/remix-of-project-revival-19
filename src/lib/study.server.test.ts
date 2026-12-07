@@ -124,7 +124,7 @@ describe("Student-style science notes", () => {
         comments: validFocusNote.comments.slice(0, 4),
         lessonNotes: Array.from({ length: 4 }, () => ({
           heading: "Reaction energy",
-          body: "An <mark>exothermic rxn</mark> releases energy. Its products have <mark>lower potential energy</mark> than reactants. A <mark>transition state</mark> is the energy hump between them.",
+          body: "<ul><li>An <mark>exothermic rxn</mark> releases <mark>energy</mark> to the <mark>surroundings</mark>.</li><li>Its <mark>products</mark> have <mark>lower potential energy</mark> than <mark>reactants</mark>.</li><li>A <mark>transition state</mark> is the <mark>energy hump</mark> between <mark>them</mark>.</li></ul>",
         })),
       } : {}),
     };
@@ -247,7 +247,7 @@ describe("Photo Focus Note rules", () => {
   const strict = spec.strict;
   const lessonNote = {
     heading: "Ionic lattice",
-    body: "<mark data-color=\"blue\">Alternating ions</mark> form a grid. <mark data-color=\"blue\">Opposite charges</mark> attract neighboring ions. This <mark data-color=\"blue\">structure</mark> explains the lesson example.",
+    body: "<ul><li><mark>Alternating ions</mark> form a <mark>grid</mark> in the <mark>lattice</mark>.</li><li><mark>Opposite charges</mark> attract <mark>neighboring</mark> <mark>ions</mark>.</li><li>This <mark>structure</mark> explains the <mark>lesson</mark> <mark>example</mark>.</li></ul>",
   };
   const photo = {
     ...validFocusNote,
@@ -284,16 +284,19 @@ describe("Photo Focus Note rules", () => {
     const repaired = spec.repair?.({ ...photo, lessonNotes: photo.lessonNotes.map((part) => ({ ...part, body })) }) as typeof photo;
     for (const part of repaired.lessonNotes) {
       expect(highlightCoverage(part.body)).toBeGreaterThanOrEqual(0.7);
-      expect(part.body.replace(/<[^>]+>/g, "")).toBe(body);
+      expect(part.body.match(/<li>/g)).toHaveLength(3);
+      expect(part.body.replace(/<\/li><li>/g, " ").replace(/<[^>]+>/g, "")).toBe(body);
     }
     expect(new Set(repaired.lessonNotes.map((part) => part.body.match(/data-color="([^"]+)"/)?.[1])).size).toBe(4);
     expect(strict.safeParse(repaired).success).toBe(true);
   });
 
-  it("requires exactly three sentences and three highlights in every lesson note", () => {
-    const twoSentences = { heading: "Ionic lattice", body: "<mark>One idea</mark> is here. <mark>Another idea</mark> follows." };
-    expect(strict.safeParse({ ...photo, lessonNotes: [twoSentences, ...photo.lessonNotes.slice(1)] }).success).toBe(false);
-    const oneHighlight = { heading: "Ionic lattice", body: "<mark>One idea</mark> is here. Another idea follows. A third idea finishes it." };
+  it("requires one-sentence highlighted bullets in every lesson note, like a Focus Note", () => {
+    const paragraph = { heading: "Ionic lattice", body: "<mark>One</mark> <mark>idea</mark> <mark>is</mark> here. <mark>Another</mark> <mark>idea</mark> <mark>follows</mark>. <mark>A</mark> <mark>third</mark> <mark>idea</mark>." };
+    expect(strict.safeParse({ ...photo, lessonNotes: [paragraph, ...photo.lessonNotes.slice(1)] }).success).toBe(false);
+    const twoInOne = { heading: "Ionic lattice", body: "<ul><li><mark>One</mark> <mark>idea</mark> <mark>is</mark> here. Another follows.</li><li><mark>A</mark> <mark>b</mark> <mark>c</mark>.</li><li><mark>A</mark> <mark>b</mark> <mark>c</mark>.</li></ul>" };
+    expect(strict.safeParse({ ...photo, lessonNotes: [twoInOne, ...photo.lessonNotes.slice(1)] }).success).toBe(false);
+    const oneHighlight = { heading: "Ionic lattice", body: "<ul><li><mark>One idea</mark> is here.</li><li><mark>A</mark> <mark>b</mark> <mark>c</mark>.</li><li><mark>A</mark> <mark>b</mark> <mark>c</mark>.</li></ul>" };
     expect(strict.safeParse({ ...photo, lessonNotes: [oneHighlight, ...photo.lessonNotes.slice(1)] }).success).toBe(false);
   });
 

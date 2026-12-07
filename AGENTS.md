@@ -36,6 +36,7 @@ use the editor.
 - TRF generation returns a study draft with rubric-constrained fields; scores and tutorial participation remain unfilled because they require observed classroom activity.
 - Render TRF math with the bundled KaTeX and capture it as a typeset image in the browser; do not generate fake handwritten evidence.
 - AI output schemas use homogeneous arrays with local validation for position-specific rules, because Gemini rejects tuple-style JSON Schema items arrays.
+- Photo Focus Note lesson parts use one-sentence <ul><li> bullets like Focus Notes (repair converts paragraphs), because the user's AI checker flags paragraph prose.
 - Photo Focus Note output separates icon explanations from lesson parts, and both Focus Note formats share strict icon-explanation validation so independent sentence counts and layout remain enforceable.
 - Focus Note highlight repair enforces substantial word coverage per bullet or lesson part, not just mark counts; preserve source wording and distinct section colors so sparse AI highlighting cannot slip through.
 - TRF Word export embeds the rendered form pages to preserve rubric borders and math placement exactly.
