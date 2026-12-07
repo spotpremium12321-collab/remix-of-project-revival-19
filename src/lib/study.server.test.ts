@@ -71,6 +71,17 @@ describe("Uploaded student writing reference", () => {
     expect(prompt).toContain("Never copy its calculus content");
   });
 
+  it.each(["photo-markup", "focus-note"])("writes %s notes like the one-sentence icons", (action) => {
+    const { prompt } = getSpec(action);
+    expect(prompt).toContain("WRITE NOTES LIKE THE ICONS");
+    expect(prompt).toContain("about 8–14 words that states one lesson fact");
+    expect(prompt).toContain("Do not list worked answers, plugged-in numbers, or step-by-step results");
+  });
+
+  it.each(["detect", "trf", "study", "rewrite"])("does not add the note-only icon rule to %s", (action) => {
+    expect(getSpec(action).prompt).not.toContain("WRITE NOTES LIKE THE ICONS");
+  });
+
   it.each(["detect", "photo-markup", "focus-note", "trf", "study", "rewrite"])("puts simple, short sentences first in %s", (action) => {
     const { prompt } = getSpec(action);
     expect(prompt).toContain("SIMPLE IS KEY: this beats every other style rule");
