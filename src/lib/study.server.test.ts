@@ -374,3 +374,20 @@ describe("Student-voice rewrite pass", () => {
     expect(extractVoiceLines(lab).some((slot) => slot.text === lab.question)).toBe(false);
   });
 });
+
+describe("Student skeleton sentence patterns", () => {
+  it.each(["photo-markup", "focus-note", "trf"])("gives %s the student's own sentence skeletons", (action) => {
+    const spec = getSpec(action);
+    expect(spec.prompt).toContain("STUDENT SKELETONS");
+    expect(spec.prompt).toContain("you are able to determine");
+    expect(spec.prompt).toContain("such that");
+    expect(spec.prompt).toContain("Every time we");
+    expect(spec.prompt).toContain("I learned that");
+  });
+
+  it("keeps the skeleton block out of the other tools", () => {
+    const spec = buildRequest("detect", { classes: ["Biology"] });
+    if (!spec) throw new Error("Missing detect specification");
+    expect(spec.prompt).not.toContain("STUDENT SKELETONS");
+  });
+});
