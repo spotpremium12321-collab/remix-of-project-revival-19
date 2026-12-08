@@ -4,7 +4,14 @@
 import { z } from "zod";
 import { streamChatCompletion } from "@lovable.dev/ai-gateway";
 
-export type Spec = { schema: z.ZodType; prompt: string; repair?: (o: any) => unknown; strict?: z.ZodType; voice?: boolean };
+export type Spec = {
+  schema: z.ZodType;
+  prompt: string;
+  repair?: (o: any) => unknown;
+  strict?: z.ZodType;
+  voice?: boolean;
+  voicePreserve?: { initial?: boolean; confusion?: boolean };
+};
 
 // ---- Exact schemas the NoteIQ front-end validates against ----
 const ICONS = [
@@ -381,6 +388,8 @@ export function buildRequest(action: unknown, data: unknown): Spec | null {
     case 'trf':
       return {
         schema: trfSchema,
+        voice: true,
+        voicePreserve: { initial: Boolean(d.initial), confusion: Boolean(d.stuck) },
         prompt: style + `Prepare an editable TRF STUDY DRAFT for class "${d.subject}", topic "${d.topic}" from the uploaded photos. Apply this style to every written field, including initial, vocabulary, know, step descriptions, confusion, and tutorial, while preserving every required prefix, length limit, and equation format. `
           + `Visible questions: ${JSON.stringify(d.questions || [])}. Student's selected initial question: ${d.initial || ''}. Student's stated confusion: ${d.stuck || ''}. `
           + 'topic: exactly one or two words (e.g. Optimization). initial: ALWAYS provide a usable question. Whenever the source contains any mathematical, chemistry, physics, or other calculation-based lesson content, ALWAYS choose a question that requires visible mathematical work. Prefer the easiest complete worked example, such as mole-to-mole conversions for AP Chemistry or an optimization problem requiring primary and secondary equations, substitution, differentiation, and solving. Only choose a conceptual question when the source contains no calculation-based content anywhere. If there is no visible question, create the easiest lesson-grounded calculation study question from visible concepts without inventing numerical givens; never write [unclear] for initial. source: the exact class name followed by " note". question: retain a short internal lesson description for compatibility; no EQ is displayed. '
@@ -432,16 +441,41 @@ export function withinLimit() {
   return true;
 }
 
-// ---- Student-voice rewrite pass (Focus Note + Photo Focus Note) ----
+// ---- Student-voice rewrite pass (Focus Note + Photo Focus Note + TRF) ----
 // The second pass uses the same latest rubric as generation and preserves field rules.
 const VOICE_MODEL = "openai/gpt-6-astra";
 const LI = /(<li\b[^>]*>)([\s\S]*?)(<\/li>)/gi;
 const EXACT_LAB_QUESTION = 'How is the volume of gas produced in a vinegar and tablet reaction systematically tested and measured?';
 
-type VoiceSlot = { text: string; kind: 'bullet' | 'sentence' | 'question' | 'summary'; prefix?: string | undefined };
+type VoiceSlot = {
+  text: string;
+  kind: 'bullet' | 'sentence' | 'question' | 'summary' | 'work';
+  prefix?: string | undefined;
+  equations?: string[] | undefined;
+};
 
 export function extractVoiceLines(o: any): VoiceSlot[] {
   const slots: VoiceSlot[] = [];
+  if (o.initial && Array.isArray(o.vocabulary) && Array.isArray(o.know) && Array.isArray(o.steps)) {
+    slots.push({ text: o.initial, kind: 'question' });
+    for (const line of o.vocabulary) {
+      const prefix = String(line).match(/^(.{1,80}?\bmeans)\b/i)?.[1];
+      slots.push({ text: line, kind: 'sentence', prefix });
+    }
+    o.know.forEach((line: string, index: number) => slots.push({
+      text: line,
+      kind: 'sentence',
+      prefix: index === 0 ? 'I know' : 'I also know that',
+    }));
+    for (const step of o.steps) slots.push({
+      text: step.work,
+      kind: 'work',
+      equations: String(step.work).match(/\$[^$]+\$/g) || [],
+    });
+    slots.push({ text: o.confusion, kind: 'sentence' });
+    slots.push({ text: o.tutorial, kind: 'question' });
+    return slots;
+  }
   if (o.question && o.question !== EXACT_LAB_QUESTION) slots.push({ text: o.question, kind: 'question' });
   for (const part of o.lessonNotes || []) for (const m of String(part.body).matchAll(LI)) slots.push({ text: m[2] ?? '', kind: 'bullet' });
   for (const section of o.sections || []) {
@@ -463,6 +497,8 @@ export function acceptVoiceLine(slot: VoiceSlot, next: unknown): string {
   if (slot.kind === 'question') return /\?\s*$/.test(text) ? text : slot.text;
   if (sentenceCount(text) !== 1) return slot.text;
   if (slot.prefix && !text.startsWith(slot.prefix)) return slot.text;
+  if (slot.kind === 'work' && (text.length > 180 || /\[unclear\]|\\(?:begin|end)\{/i.test(text))) return slot.text;
+  if (slot.equations?.some((equation) => !text.includes(equation))) return slot.text;
   if (slot.kind === 'bullet' && (text.match(/<mark\b/gi) || []).length < 2) return slot.text;
   if (slot.kind !== 'bullet' && /<mark\b/i.test(text)) return slot.text;
   return text;
@@ -472,20 +508,30 @@ export function applyVoiceLines(o: any, slots: VoiceSlot[], lines: unknown[]): a
   const next = slots.map((slot, index) => acceptVoiceLine(slot, lines[index]));
   let i = 0;
   const take = () => next[i++] ?? '';
-  const swapBullets = (body: string) => String(body).replace(LI, (_m, open, _b, close) => open + take() + close);
   const out = structuredClone(o);
+  if (out.initial && Array.isArray(out.vocabulary) && Array.isArray(out.know) && Array.isArray(out.steps)) {
+    out.initial = take();
+    out.vocabulary = out.vocabulary.map(() => take());
+    out.know = out.know.map(() => take());
+    out.steps = out.steps.map((step: any) => ({ ...step, work: take() }));
+    out.confusion = take();
+    out.tutorial = take();
+    return out;
+  }
+  const swapBullets = (body: string) => String(body).replace(LI, (_m, open, _b, close) => open + take() + close);
   if (out.question && out.question !== EXACT_LAB_QUESTION) out.question = take();
   if (out.lessonNotes) out.lessonNotes = out.lessonNotes.map((part: any) => ({ ...part, body: swapBullets(part.body) }));
-  out.sections = (out.sections || []).map((section: any) => {
+  if (Array.isArray(out.sections)) out.sections = out.sections.map((section: any) => {
     const body = out.lessonNotes === undefined ? swapBullets(section.body) : section.body;
     return { ...section, body, interaction: take() };
   });
-  out.highLevelQuestions = (out.highLevelQuestions || []).map(() => take());
-  out.summary = (out.summary || []).map(() => take());
+  if (Array.isArray(out.highLevelQuestions)) out.highLevelQuestions = out.highLevelQuestions.map(() => take());
+  if (Array.isArray(out.summary)) out.summary = out.summary.map(() => take());
   return out;
 }
 
 export const VOICE_PROMPT = PLAIN_WRITING_RUBRIC + SKELETON_STYLE + `Rewrite each input line so it follows one of the student skeleton patterns above, filled with that line's own lesson facts. Return a JSON object {"lines": [...]} with exactly one rewritten line for each input line, in the same order. Preserve facts, meaning, numbers, units, and equations. Each line stays ONE complete sentence, questions end with a question mark. Keep the exact starts I learned that and I also learned that when present; the required word that is exempt only within those starts. Keep Within the lesson when present. Use no em dashes. Keep the student's own links such as you are able to determine, such that, although this is the case, every time we, and as if instead of smoothing them into textbook phrasing.
+TRF lines: keep each vocabulary opening through the word means, keep I know and I also know that exactly, keep every $...$ equation unchanged, and keep each work line under 180 characters. Do not turn a work line into a list or add a second equation.
 Highlights: retain the input mark colors and wrap important phrases in <mark data-color="COLOR"> tags, covering most content while leaving small connecting words outside. Never add marks to unmarked lines. Use no other HTML. Avoid abbreviations with internal periods.
 Examples of the target rhythm only, never as lesson facts:
 "By checking the atom counts on both sides, you are able to determine the rxn is balanced since the same atoms appear on each side."
@@ -494,13 +540,29 @@ Examples of the target rhythm only, never as lesson facts:
 Lines to rewrite (JSON array):
 `;
 
-async function rewriteInStudentVoice(o: any): Promise<any> {
+const TRF_VOICE_PROMPT = PLAIN_WRITING_RUBRIC + SKELETON_STYLE + `Rewrite the ten TRF input lines into the student's exact field-by-field sentence patterns. Return {"lines": [...]} with exactly ten lines in the same order. Keep every fact, number, unit, and $...$ equation from the input. Do not add lesson facts. Each line is one sentence, and each work line stays under 180 characters.
+1. Initial question: "How do [lesson concepts] help us [goal]?" Use "How does" for a singular concept. Keep it answerable by the work and under 14 words.
+2. First vocabulary line: "[Exact term] means [plain meaning], by [action], you are able to determine [result]."
+3. Second vocabulary line: use the exact same pattern as line 2: "[Exact term] means [plain meaning], by [action], you are able to determine [result]." Do not use "by [action] lets you find" or add an extra clause with and.
+4. First knowledge line: "I know by evaluating [method or inputs], you are able to determine [specific result]."
+5. Second knowledge line: "I also know that [short source-backed fact]." Use 8–14 words after the prefix.
+6. First work line: "By evaluating [method], you are able to determine [result] for the given [object]: [unchanged equation]."
+7. Second work line: "Furthermore, in order to find [goal], you just [action]: [unchanged equation]."
+8. Third work line: "However, if there is [source-supported condition or exception] then [specific result]: [unchanged equation]." Use a real condition from the lesson or worked problem, never the unrelated Every time we pattern.
+9. Confusion: "The [part] of [concept] is [meaning] as if [specific comparison]." Keep the student's stated confusion when one was supplied and stay under 20 words.
+10. Tutorial question: "How does utilizing [method] shorten the steps of solving for [goal]?" Stay under 18 words.
+Use concrete everyday nouns from the lesson instead of abstract phrases like reaction locations, chloroplast structures, initial materials, or process of producing. Use the student's exact connectors instead of polishing them into textbook prose. Keep vocabulary openings through means and the I know / I also know that prefixes exactly. Never omit an equation, use an em dash, add HTML, or write more than one sentence per line.
+Lines to rewrite (JSON array):
+`;
+
+async function rewriteInStudentVoice(o: any, preserve: Spec['voicePreserve'] = {}): Promise<any> {
   const slots = extractVoiceLines(o);
   if (!slots.length) return o;
+  const isTRF = Boolean(o.initial && Array.isArray(o.vocabulary) && Array.isArray(o.know) && Array.isArray(o.steps));
   const stream = await streamChatCompletion({
     model: VOICE_MODEL,
     response_format: { type: "json_schema", json_schema: { name: "lines", strict: true, schema: { type: "object", properties: { lines: { type: "array", items: { type: "string" } } }, required: ["lines"], additionalProperties: false } } },
-    messages: [{ role: "user", content: VOICE_PROMPT + JSON.stringify(slots.map((slot) => slot.text), null, 1) }],
+    messages: [{ role: "user", content: (isTRF ? TRF_VOICE_PROMPT : VOICE_PROMPT) + JSON.stringify(slots.map((slot) => slot.text), null, 1) }],
   });
   let text = "";
   for await (const ev of stream as AsyncIterable<any>) {
@@ -509,6 +571,8 @@ async function rewriteInStudentVoice(o: any): Promise<any> {
   }
   const lines = (extractJson(text) as any)?.lines;
   if (!Array.isArray(lines) || lines.length !== slots.length) throw new Error(`voice rewrite returned ${Array.isArray(lines) ? lines.length : 'no'} lines for ${slots.length}`);
+  if (isTRF && preserve?.initial) lines[0] = o.initial;
+  if (isTRF && preserve?.confusion) lines[slots.length - 2] = o.confusion;
   return applyVoiceLines(o, slots, lines);
 }
 
@@ -555,7 +619,7 @@ export async function runSpec(spec: Spec, images: unknown) {
       const final = spec.strict ? spec.strict.parse(repaired) : repaired;
       if (!spec.voice) return final;
       try {
-        const voiced = await rewriteInStudentVoice(final);
+        const voiced = await rewriteInStudentVoice(final, spec.voicePreserve);
         const fixed = spec.repair ? spec.repair(voiced) : voiced;
         return spec.strict ? spec.strict.parse(fixed) : fixed;
       } catch (voiceErr) {

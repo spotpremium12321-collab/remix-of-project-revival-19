@@ -36,8 +36,8 @@ const validFocusNote = {
   ],
 };
 
-const getSpec = (action: string) => {
-  const spec = buildRequest(action, { subject: "Biology", topic: "Membranes" });
+const getSpec = (action: string, data: Record<string, unknown> = {}) => {
+  const spec = buildRequest(action, { subject: "Biology", topic: "Membranes", ...data });
   if (!spec) throw new Error(`Missing ${action} specification`);
   return spec;
 };
@@ -277,8 +277,11 @@ describe("TRF study draft rules", () => {
     expect(knowledge.maxItems).toBe(2);
   });
 
-  it("accepts a complete draft", () => {
+  it("accepts a complete draft and preserves supplied TRF fields during rewriting", () => {
     expect(spec.schema.safeParse(validTRF).success).toBe(true);
+    expect(spec.voice).toBe(true);
+    const supplied = getSpec("trf", { initial: "My question?", stuck: "My own confusion" });
+    expect(supplied.voicePreserve).toEqual({ initial: true, confusion: true });
   });
 
   it("always requires a usable initial question", () => {
@@ -372,6 +375,37 @@ describe("Student-voice rewrite pass", () => {
   it("never rewrites the exact required lab question", () => {
     const lab = { ...note, question: "How is the volume of gas produced in a vinegar and tablet reaction systematically tested and measured?" };
     expect(extractVoiceLines(lab).some((slot) => slot.text === lab.question)).toBe(false);
+  });
+
+  it("rewrites TRF prose without changing required prefixes or equations", () => {
+    const trf = {
+      ...validTRF,
+      vocabulary: ["Area means length times width.", "Derivative means the slope of a tangent."],
+      know: ["I know area depends on side lengths.", "I also know that derivatives give slopes."],
+      steps: [{ work: "By writing the area, you get $A=x(10-x)$.", description: "Write area function" }],
+      confusion: "Review how derivatives locate a maximum.",
+      tutorial: "How do derivatives locate a maximum?",
+    };
+    const slots = extractVoiceLines(trf);
+    expect(slots).toHaveLength(8);
+    const lines = slots.map((slot) => slot.kind === "question"
+      ? slot.text
+      : slot.kind === "work"
+        ? "Using the side lengths, you are able to determine the area with $A=x(10-x)$."
+        : `${slot.prefix ?? "By checking the lesson, you see"} the area depends on its sides.`);
+    const out = applyVoiceLines(trf, slots, lines);
+    expect(out.initial).toBe(trf.initial);
+    expect(out.vocabulary[0]).toMatch(/^Area means/);
+    expect(out.know[0]).toMatch(/^I know/);
+    expect(out.know[1]).toMatch(/^I also know that/);
+    expect(out.steps[0].work).toContain("$A=x(10-x)$");
+    expect(out.steps[0].description).toBe("Write area function");
+    expect(out).not.toHaveProperty("sections");
+  });
+
+  it("rejects a TRF work rewrite that changes its equation", () => {
+    const slot = { text: "Write $A=x(10-x)$.", kind: "work" as const, equations: ["$A=x(10-x)$"] };
+    expect(acceptVoiceLine(slot, "Use $A=2x$ instead.")).toBe(slot.text);
   });
 });
 

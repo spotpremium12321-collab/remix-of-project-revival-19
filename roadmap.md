@@ -11,4 +11,4 @@
 - [x] Apply the new plain-language rubric to Photo Focus Notes, Focus Notes, and TRFs, including the note rewrite pass.
 - [x] Run focused tests; all 40 checks passed and the preview compiled successfully.
 - [x] Check fresh generations and ZeroGPT results: Photo Focus Note 0% AI and Focus Note 0% AI after rebuilding the style around the student's own sentence skeletons and skeleton-shaped comments.
-- [ ] TRF drafts still read as AI (100%): the student's own wording in TRF field shape scores 0%, so the generated wording needs the same skeleton treatment.
+- [x] Give TRF drafts the same second-pass student-skeleton treatment as both Focus Note formats; a fresh Biology Photosynthesis TRF scored 0% AI in ZeroGPT, with equations and required prefixes preserved.
