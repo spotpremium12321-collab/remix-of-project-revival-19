@@ -42,72 +42,11 @@ const getSpec = (action: string) => {
   return spec;
 };
 
-describe("Uploaded student writing reference", () => {
-  it.each(["photo-markup", "focus-note", "trf"])("copies only the reference voice into every %s prose field", (action) => {
-    const { prompt } = getSpec(action);
-    expect(prompt).toContain("COPY THE WRITING STYLE ONLY");
-    expect(prompt).toContain("student's own Tangent Lines and Slopes");
-    expect(prompt).toContain("Never copy its calculus content");
-    expect(prompt).toContain("EVERY prose field");
-    expect(prompt).toContain("MAIN IDEA style");
-    expect(prompt).toContain("Definition and comparison style");
-    expect(prompt).toContain("Cause-and-effect style");
-    expect(prompt).toContain("SUMMARY style");
-  });
-
-  it("applies the voice to all written TRF fields without changing equation rules", () => {
-    const { prompt } = getSpec("trf");
-    expect(prompt).toContain("initial, vocabulary, know, step descriptions, confusion, and tutorial");
-    expect(prompt).toContain("preserving every required prefix, length limit, and equation format");
-    expect(prompt).toContain("existing I know / I also know that prefixes and 2–5 word descriptions");
-  });
-
-  it.each(["detect", "photo-markup", "focus-note", "trf", "study", "rewrite"])("uses seventh-grade wording and the same sentence structures in %s", (action) => {
-    const { prompt } = getSpec(action);
-    expect(prompt).toContain("Write as a seventh-grade student across ALL generations");
-    expect(prompt).toContain("Keep the student's exact sentence openings");
-    expect(prompt).toContain("simple everyday words and short, direct explanations");
-    expect(prompt).toContain("By evaluating [method], you are able to determine [result]");
-    expect(prompt).toContain("Never copy its calculus content");
-  });
-
-  it.each(["photo-markup", "focus-note"])("writes %s notes like the one-sentence icons", (action) => {
-    const { prompt } = getSpec(action);
-    expect(prompt).toContain("WRITE NOTES LIKE THE ICONS");
-    expect(prompt).toContain("one student note sentence of about 12–24 words");
-    expect(prompt).toContain("Do not list worked answers, plugged-in numbers, or step-by-step results");
-  });
-
-  it.each(["detect", "trf", "study", "rewrite"])("does not add the note-only icon rule to %s", (action) => {
-    expect(getSpec(action).prompt).not.toContain("WRITE NOTES LIKE THE ICONS");
-  });
-
-  it.each(["detect", "photo-markup", "focus-note", "trf", "study", "rewrite"])("puts simple words in full student sentences first in %s", (action) => {
-    const { prompt } = getSpec(action);
-    expect(prompt).toContain("SIMPLE IS KEY, BUT NOT CHOPPY: this beats every other style rule");
-    expect(prompt).toContain("full student note sentences of about 12–24 words, not short choppy fact lines");
-    expect(prompt).toContain("join any choppy fact line under about 10 words");
-  });
-
-  it.each(["Flashcards", "5-question quiz", "Tutorial practice", "Test study guide"])("keeps %s in its existing structure with seventh-grade wording", (type) => {
+describe("Writing guidance scope", () => {
+  it.each(["Flashcards", "5-question quiz", "Tutorial practice", "Test study guide"])("keeps %s in its existing structure", (type) => {
     const spec = buildRequest("study", { type, notes: [] });
     if (!spec) throw new Error("Missing study specification");
-    expect(spec.prompt).toContain(`Create study material of type "${type}"`);
-    expect(spec.prompt).toContain("Return exactly 5 items");
-    expect(spec.prompt).toContain("Do not add note-only sections");
-    expect(spec.prompt).toContain("seventh-grade voice");
-  });
-
-  it.each(["photo-markup", "focus-note", "trf"])("supplies the user's sentence progression and class shortcuts to %s", (action) => {
-    const { prompt } = getSpec(action);
-    expect(prompt).toContain("By evaluating [method], you are able to determine [result]");
-    expect(prompt).toContain("Although this is the case, when [condition], you use [method]");
-    expect(prompt).toContain("Every time we [action], we [next action] and then [result]");
-    expect(prompt).toContain("horizontal tangent -> HT");
-    expect(prompt).toContain("vertical tangent -> VT");
-    expect(prompt).toContain("reaction -> rxn in chemistry");
-    expect(prompt).toContain("Within the lesson, [main method or idea]");
-    expect(prompt).toContain("How does utilizing [method] [effect]?");
+    expect(spec.schema.safeParse({ items: [] }).success).toBe(false);
   });
 });
 
@@ -416,6 +355,18 @@ describe("Student-voice rewrite pass", () => {
     expect(acceptVoiceLine({ text: "I learned that pumps need ATP.", kind: "summary", prefix: "I learned that" }, "Pumps need ATP to work.")).toBe("I learned that pumps need ATP.");
     expect(acceptVoiceLine({ text: '<mark data-color="blue">A</mark> b <mark data-color="blue">c</mark>.', kind: "bullet" }, "No highlights at all here.")).toContain("<mark");
     expect(acceptVoiceLine({ text: "Why?", kind: "question" }, "This is not a question.")).toBe("Why?");
+  });
+
+  it("rejects em dashes in rewritten sentences", () => {
+    const slot = { text: "Pumps use ATP.", kind: "sentence" as const };
+    expect(acceptVoiceLine(slot, "Pumps use ATP\u2014they move ions.")).toBe("Pumps use ATP.");
+    expect(acceptVoiceLine(slot, "Pumps use ATP to move ions.")).toBe("Pumps use ATP to move ions.");
+  });
+
+  it("preserves required reflection starts despite the word avoidance rule", () => {
+    const slot = { text: "I learned that pumps use ATP.", kind: "summary" as const, prefix: "I learned that" };
+    expect(acceptVoiceLine(slot, "I learned that ATP powers protein pumps.")).toBe("I learned that ATP powers protein pumps.");
+    expect(acceptVoiceLine(slot, "ATP powers protein pumps.")).toBe(slot.text);
   });
 
   it("never rewrites the exact required lab question", () => {

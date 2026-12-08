@@ -230,7 +230,7 @@ export function repairPhotoMarkup(o: any) {
   summary = summary.filter((line, index) => summary.findIndex((other) => other.toLowerCase().replace(/[^a-z0-9]/g, '') === line.toLowerCase().replace(/[^a-z0-9]/g, '')) === index).slice(0, 5);
   const fill = [
     `Within the lesson, we went over ${sections[0]?.heading || 'the main idea'}.`,
-    `Furthermore, we also looked at ${sections[1]?.heading || 'a related idea'}.`,
+    `We also studied ${sections[1]?.heading || 'a related idea'}.`,
     `Some examples were about ${sections[2]?.heading || 'another part of the notes'}.`,
     'I learned that these ideas connect to each other.',
   ];
@@ -291,7 +291,23 @@ const STUDENT_NOTE_STYLE = [
   'Paraphrase only the uploaded lesson. Match the student\'s voice rather than attempting to manipulate an AI detector; do not promise detection scores or add errors to appear human.',
 ].join(' ') + ' ';
 
-const ICON_STYLE_NOTES = 'WRITE NOTES LIKE THE ICONS, IN THE STUDENT\'S OWN NOTE VOICE: write EVERY Notes sentence, Focus Note bullet, Focus Note interaction, and icon explanation as one student note sentence of about 12–24 words that starts with one of the student\'s openings or a plain subject-first statement, gives the lesson fact, and ends with what it lets you determine, when to use it, or the exception. Rotate the openings and never start two sentences in a row the same way: "By [doing], you are able to determine [result]", "Using [tool], you are able to determine [result] by [action]", "Furthermore, in order to [goal], you just [action]", "Some [things] require [method]", "Although this is the case, when [condition], [result]", "However, if [condition], then [result]", "Every time we [action], we [next action]", "[Term] means [meaning]", "If [condition], that means [result]", and "[Things] are when [condition] instead of [other]". Target voice, copied for style only and never as facts: "Although this is the case, when the ions are bigger the distance goes up so the lattice energy would be lower." "Furthermore, in order to tell if it is metallic, you just check if it is only metals, which has the sea of electrons that lets it conduct." "Some alloys require the atoms to be similar in size which is substitutional." Do not list worked answers, plugged-in numbers, or step-by-step results in Notes or bullets; say in words what the step does. Keep at most one short equation per part or section, only when the lesson centers on it. Never pack three or more facts into one sentence. Good: "If a function is differentiable, that means it is also continuous." Good: "A cusp means the graph is not differentiable at that point." Bad: "The final simplified second derivative for this implicit curve is -1/(4y cubed)." Bad: "In alloys, substitutional types use similar radii while interstitial types place smaller atoms into gaps to make the metal stronger." SUMMARY like the student\'s own: five short, plain sentences that sound like a student looking back at the lesson, not a recap of the whole unit. Follow the student\'s sample summary closely: "Within the lesson, in order to find the slope of a function, you would need to take the first derivative. Furthermore, the second derivative proves the function\'s concavity. Some certain functions like e^x don\'t change when derived. I learned that slopes are the same thing as f\'(x). I also learned that limits could be equal to the derivative." Copy its moves, not its facts: sentence 1 says what you would need to do for one main skill; sentence 2 adds one more fact; sentence 3 names one specific example from the lesson using "like [example]"; sentences 4 and 5 state two simple takeaways using plain links such as "are the same thing as", "could be", or "means". Use contractions like don\'t or can\'t where natural. Never write broad lines such as "different rules are reviewed to solve exam problems", and avoid "produces", "guarantees", "various", "overall", and "helps us understand". ';
+const PLAIN_WRITING_RUBRIC = [
+  'LATEST WRITING RUBRIC: this overrides older sample openings and sentence-length targets for Photo Focus Notes, Focus Notes, and TRFs.',
+  'Use plain, direct language. Keep it concise and clear. Write short, sharp sentences with one main idea. Use active voice. Use everyday seventh-grade words without slang or intentional mistakes.',
+  'Give practical, specific lesson explanations. Address the reader with you and your when describing a method. State definitions directly. Support points with numbers or examples only when the source provides them; never invent evidence.',
+  'Do not use em dashes. Use periods, commas, or other standard punctuation. End a sentence instead of joining unrelated ideas.',
+  'Avoid these words and phrases in generated prose: can, may, just, that, very, really, literally, actually, certainly, probably, basically, could, maybe, delve, embark, enlightening, esteemed, shed light, craft, crafting, imagine, realm, game-changer, unlock, discover, skyrocket, abyss, not alone, in a world where, revolutionize, disruptive, utilize, utilizing, dive deep, tapestry, illumin, unveil, pivotal, intricate, elucidate, hence, furthermore, however, harness, exci, groundbreaking, cutting-edge, remarkable, it, remains to be seen, glimpse into, navigating landscape, stark, testament, in summary, in conclusion, moreover, boost, skyrocketing, opened up, powerful, inquiries, ever-evolving.',
+  'Preserve required form prefixes, exact source titles, verbatim questions, student-supplied confusion, equations, units, and academic terms. These fixed requirements take precedence over word avoidance. The word that is allowed only within required I learned that, I also learned that, and I also know that prefixes or verbatim source text.',
+  'Keep existing Notes, Icons, HLQ, Summary, and TRF layouts. Use one complete sentence per icon and per note bullet. Keep highlights. Use HT, VT, rxn, and w/ when appropriate. Do not copy facts from writing examples.',
+  'MAIN IDEA style: explain the lesson skill directly. Definition and comparison style: state the meaning or difference. Cause-and-effect style: state the condition and result without filler. HLQs ask source-grounded reasoning questions.',
+  'SUMMARY style: retain five distinct sentences. Describe one main skill, one related fact, one source example, and two takeaways. Keep the required I learned that and I also learned that starts on sentences four and five. Do not force older Furthermore or However openings.',
+  'Apply this rubric to EVERY prose field, including initial, vocabulary, know, step descriptions, confusion, and tutorial. For TRFs retain existing I know / I also know that prefixes and 2–5 word descriptions, all work limits, and equation formatting. Never invent participation or scores.',
+  'Use bullet lists for social posts only if requested. Do not add social posts or extra sections to study documents. Do not promise AI-detector scores.',
+].join(' ') + ' ';
+
+const ICON_STYLE_NOTES = 'WRITE NOTES LIKE THE ICONS: use one short, plain sentence per bullet or icon. State a specific fact, meaning, condition, or useful check. Use active voice and varied, direct openings. Do not pad sentences to reach a word target. Do not list worked answers, plugged-in numbers, or step-by-step results in Notes or bullets; describe the method in words. Keep source-backed examples and at most one short equation per section when relevant. Keep summaries short, specific, and source-grounded with the required five-sentence structure. ';
+
+const RUBRIC_SELF_EDIT = ' FINAL SELF-EDIT: review every prose field. Remove filler, banned words outside fixed source text and required prefixes, em dashes, passive voice, and repeated facts. Shorten long sentences without losing the lesson meaning. Preserve bullet counts, single-sentence icons, highlights, reflection prefixes, TRF limits, accurate terms, equations, and units. ';
 
 const SIMPLE_VOCABULARY_CHECK = ' FINAL SELF-EDIT: Review EVERY prose field against the student\'s own sentence-pattern reference. FIRST, make it sound like the student: use everyday words, keep each note sentence around 12–24 words, join any choppy fact line under about 10 words with what it lets you determine or when you use it, remove chatty filler, swap fancy words for everyday ones, and make sure it sounds like a seventh grader\'s notes, not a textbook. Keep their "By evaluating", "Using", "Furthermore", "Although this is the case", "Every time we", and "However, if" phrasing where relevant instead of smoothing it into textbook prose. Check that Notes explain the idea and its use, Icons state a fact then its consequence or check, HLQs ask reasoning/comparison questions, and note summaries follow Within the lesson / Furthermore / Some / I learned that / I also learned that. Use HT and VT when discussing tangents and rxn when discussing chemistry reactions. Replace unnecessarily formal words but preserve academic terms, accurate facts, equations, units, required prefixes, and sentence counts. Confirm that every fact comes from the uploaded lesson, not from the writing reference. ';
 
@@ -307,14 +323,17 @@ const SYSTEM = [
 
 export function buildRequest(action: unknown, data: unknown): Spec | null {
   const d = (data && typeof data === "object" ? data : {}) as any;
+  const rubricApplies = action === "photo-markup" || action === "focus-note" || action === "trf";
+  const style = rubricApplies ? PLAIN_WRITING_RUBRIC : STUDENT_NOTE_STYLE;
+  const selfEdit = rubricApplies ? RUBRIC_SELF_EDIT : SIMPLE_VOCABULARY_CHECK;
   switch (action) {
     case 'detect':
       return {
         schema: detectSchema,
-        prompt: STUDENT_NOTE_STYLE + `These are photos of a student's class notes. The student's classes are: ${JSON.stringify(d.classes || [])}. `
+        prompt: style + `These are photos of a student's class notes. The student's classes are: ${JSON.stringify(d.classes || [])}. `
           + 'Identify the subject (use the matching class name when it fits), the topic, the short questions visible in the notes (questions), ordered from easiest to most difficult, '
           + 'and exactly 3 possible sticking points (sticking) a student might have. Set readable=false if the notes are too blurry or dark to read. '
-          + 'Base everything only on what is visible.' + SIMPLE_VOCABULARY_CHECK,
+          + 'Base everything only on what is visible.' + selfEdit,
       };
     case 'photo-markup':
       return {
@@ -322,14 +341,14 @@ export function buildRequest(action: unknown, data: unknown): Spec | null {
         repair: repairPhotoMarkup,
         strict: photoMarkupSchema,
         voice: true,
-        prompt: STUDENT_NOTE_STYLE + ICON_STYLE_NOTES + `Create a Photo Focus Note from the uploaded notes for class "${d.subject}", topic "${d.topic}". `
+        prompt: style + ICON_STYLE_NOTES + `Create a Photo Focus Note from the uploaded notes for class "${d.subject}", topic "${d.topic}". `
           + 'question: a concise essential question. For a gas production lab using vinegar and tablets, use exactly: How is the volume of gas produced in a vinegar and tablet reaction systematically tested and measured? '
 + 'sections: 4–6 distinct icons chosen only from Details, Big Idea, Patterns, Unanswered Questions, Rules and Trends; use five whenever the lesson supports five. Each interaction is exactly one complete sentence, using the same structure as a Focus Note: combine a specific lesson observation with its meaning, application, or condition in that sentence, using the student\'s icon sentence openings. For example: "By checking the repeating increases and decreases, you are able to determine how the slope changes across each interval." Never begin with an icon name or generic phrasing such as "Patterns reveals"; the interface adds "Patterns: " itself. Never describe WHERE an icon appears in the pictures. These are numbered icon explanations, separate from lessonNotes. '
            + 'lessonNotes: exactly 4 different important lesson parts. Each has a short heading and a body of 3–5 bullet points using <ul><li>...</li></ul>, written exactly like Focus Note bullets: each bullet is one short sentence with a concrete lesson fact, using the same openings and shortcuts as Focus Note bullets. Highlight MUCH more: highlight 70–85% of the lesson content, with 3–4 important phrases or claims in EVERY bullet, not just a few isolated words. Use <mark data-color="yellow|green|blue|pink|orange|purple">...</mark> and a different main color per part (yellow, blue, green, pink). Leave small connecting words unhighlighted rather than coloring a whole paragraph. The interface numbers these 1–4 under Notes and places Icons below them. '
            + 'For math lessons, explain in clear words what each equation, variable, and relationship represents rather than writing a step-by-step solution in prose. Never use malformed number-word hybrids such as "1twox", "1five x squard", or "four x / 2 sqrt". If an exact equation is useful, use short standard notation such as A = x(10 - x), and double-check every coefficient, exponent, and sign. '
           + 'highLevelQuestions: exactly 3 higher-level questions. comments: 4 brief source-grounded observations. summary: exactly 5 distinct sentences; sentences 1–3 summarize the lesson, sentence 4 starts exactly "I learned that", and sentence 5 starts exactly "I also learned that". '
           + 'Use plain prose without subscript markup or Greek/special math symbols: write Ea rather than E with a subscript, and spell out or omit delta rather than using δ. Use only visible content; write [unclear] rather than guessing unreadable source text. Keep valid percentage coordinates for compatibility, but no outlines will be displayed. Set added=true for added information. '
-          + SIMPLE_VOCABULARY_CHECK,
+          + selfEdit,
       };
     case 'focus-note':
       return {
@@ -337,33 +356,33 @@ export function buildRequest(action: unknown, data: unknown): Spec | null {
         repair: repairFocusNote,
         strict: focusNoteSchema,
         voice: true,
-        prompt: STUDENT_NOTE_STYLE + ICON_STYLE_NOTES + `Create a Focus Note for class "${d.subject}", topic "${d.topic}", based only on the uploaded photos. `
+        prompt: style + ICON_STYLE_NOTES + `Create a Focus Note for class "${d.subject}", topic "${d.topic}", based only on the uploaded photos. `
           + 'question: one essential question. For a gas production lab using vinegar and tablets, use exactly: How is the volume of gas produced in a vinegar and tablet reaction systematically tested and measured? '
 + 'sections: 4–6 sections using distinct icons chosen ONLY from Details, Big Idea, Patterns, Unanswered Questions, Rules and Trends; use five whenever the lesson supports five. Include a short content heading and 3–5 bullet points of accurate lesson notes in body using <ul><li>...</li></ul>; each bullet is exactly one short icon-style sentence. Highlight MUCH more: highlight 70–85% of the lesson content in EVERY bullet, marking important definitions, relationships, examples and conclusions rather than only isolated terms. Use at least 3–5 highlighted phrases or claims per bullet with <mark data-color="yellow|blue|green|pink|orange|purple">...</mark>, using a different main color per section in order yellow, blue, green, pink, orange, purple. Leave small connecting words unhighlighted rather than coloring whole paragraphs. '
            + 'interaction: exactly one complete sentence, using the same structure as a Photo Focus Note: combine a specific lesson observation with its meaning, application, or condition in that sentence, using the student\'s icon sentence openings. For example: "By checking the repeating increases and decreases, you are able to determine how the slope changes across each interval." Never begin with an icon name or generic phrasing such as "Patterns reveals"; the interface adds "Patterns: " itself. Never give a photo location or revision instruction. Use the canonical icon name in the interface, with Big Idea displayed as Big Ideas. comments: exactly 5 concise explanations; interaction is used for any remaining section. '
            + 'For math lessons, explain in clear words what each equation, variable, and relationship represents rather than writing a step-by-step solution in prose. Never use malformed number-word hybrids such as "1twox", "1five x squard", or "four x / 2 sqrt". If an exact equation is useful, use short standard notation such as A = x(10 - x), and double-check every coefficient, exponent, and sign. '
           + 'highLevelQuestions: exactly 3 thoughtful higher-level questions. summary: exactly 5 concise sentences; sentences 1–3 synthesize the lesson, sentence 4 starts exactly "I learned that", and sentence 5 starts exactly "I also learned that". Do NOT include connection/revision space, an applying-learning activity, or those phase headings. The interface places Source pictures after all notes, then HLQ, then Summary. '
           + 'Use plain prose without subscript markup or Greek/special math symbols: write Ea rather than E with a subscript, and spell out or omit delta rather than using δ. Include source page and valid percentage coordinates for compatibility. Do not invent facts, personal details, measurements or results. Use [unclear] for unreadable source text and added=true for added information. '
-          + SIMPLE_VOCABULARY_CHECK,
+          + selfEdit,
       };
     case 'trf':
       return {
         schema: trfSchema,
-        prompt: STUDENT_NOTE_STYLE + `Prepare an editable TRF STUDY DRAFT for class "${d.subject}", topic "${d.topic}" from the uploaded photos. Apply this style to every written field, including initial, vocabulary, know, step descriptions, confusion, and tutorial, while preserving every required prefix, length limit, and equation format. `
+        prompt: style + `Prepare an editable TRF STUDY DRAFT for class "${d.subject}", topic "${d.topic}" from the uploaded photos. Apply this style to every written field, including initial, vocabulary, know, step descriptions, confusion, and tutorial, while preserving every required prefix, length limit, and equation format. `
           + `Visible questions: ${JSON.stringify(d.questions || [])}. Student's selected initial question: ${d.initial || ''}. Student's stated confusion: ${d.stuck || ''}. `
           + 'topic: exactly one or two words (e.g. Optimization). initial: ALWAYS provide a usable question. Whenever the source contains any mathematical, chemistry, physics, or other calculation-based lesson content, ALWAYS choose a question that requires visible mathematical work. Prefer the easiest complete worked example, such as mole-to-mole conversions for AP Chemistry or an optimization problem requiring primary and secondary equations, substitution, differentiation, and solving. Only choose a conceptual question when the source contains no calculation-based content anywhere. If there is no visible question, create the easiest lesson-grounded calculation study question from visible concepts without inventing numerical givens; never write [unclear] for initial. source: the exact class name followed by " note". question: retain a short internal lesson description for compatibility; no EQ is displayed. '
           + 'vocabulary: exactly two strings, each a relevant academic word followed by its definition. know: exactly two factual statements, first starting "I know", second "I also know that". Use plain-language sentences for know, vocabulary, and descriptions; keep LaTeX equations only in steps.work. These are suggested statements for student review, not claims of personal participation. '
           + 'steps: exactly three corresponding work/description pairs. For math/chemistry show correctly solved equations in work, with proper LaTeX inside $...$ for fractions, exponents, subscripts and units, never computer-style raw syntax. Keep each work entry compact enough for a narrow column: use exactly one short equation per entry, distribute multi-part work across the three entries, and never use LaTeX environments such as aligned. For conceptual lessons give concrete reasoning or a diagram description grounded in the notes. Never use [unclear] as work. Each description is exactly 2–5 words, such as "Write area function" or "Differentiate both sides". Double-check calculations; never invent numerical givens. '
           + 'confusion: preserve the student\'s stated confusion if provided; otherwise suggest a gap to REVIEW, not an invented personal experience. Do not prefix confusion with a question mark. tutorial: a question based on that confusion, different from the initial question, with no EQ label. The interface adds ! and ? arrows anchored to the work, labels the left column Work: and the right column Steps:, and does not display an EQ. '
           + 'Do not assign scores, check tutorial participation boxes, claim a tutorial happened, or imitate handwriting. Use [unclear] when missing evidence prevents completion. '
-          + SIMPLE_VOCABULARY_CHECK,
+          + selfEdit,
       };
     case 'rewrite':
       return {
         schema: rewriteSchema,
-        prompt: STUDENT_NOTE_STYLE + `Rewrite the following text. Instruction: "${d.instruction || 'Make simpler'}". Section: "${d.section || ''}". `
+        prompt: style + `Rewrite the following text. Instruction: "${d.instruction || 'Make simpler'}". Section: "${d.section || ''}". `
           + `Original text:\n${d.text || ''}\n\nReturn only the rewritten text in {text}. Keep the meaning, use student-level wording, `
-          + 'preserve the existing section structure, math formatting and any [unclear] markers.' + SIMPLE_VOCABULARY_CHECK,
+          + 'preserve the existing section structure, math formatting and any [unclear] markers.' + selfEdit,
       };
     case 'study': {
       const type = d.type || 'Flashcards';
@@ -375,8 +394,8 @@ export function buildRequest(action: unknown, data: unknown): Spec | null {
       } as Record<string, string>)[type] || 'question, answer, and hint for each item.';
       return {
         schema: studySchema,
-        prompt: STUDENT_NOTE_STYLE + `Create study material of type "${type}" from these saved notes: ${JSON.stringify(d.notes || [])}. `
-          + `Return exactly 5 items. ${guidance} Base everything on the notes.` + SIMPLE_VOCABULARY_CHECK,
+        prompt: style + `Create study material of type "${type}" from these saved notes: ${JSON.stringify(d.notes || [])}. `
+          + `Return exactly 5 items. ${guidance} Base everything on the notes.` + selfEdit,
       };
     }
     default:
@@ -400,8 +419,7 @@ export function withinLimit() {
 }
 
 // ---- Student-voice rewrite pass (Focus Note + Photo Focus Note) ----
-// Tested on ZeroGPT: first-pass Gemini notes scored up to 100% AI, while a line-by-line
-// rewrite by a second model with the student's before/after examples scored 0–10%.
+// The second pass uses the same latest rubric as generation and preserves field rules.
 const VOICE_MODEL = "openai/gpt-6-astra";
 const LI = /(<li\b[^>]*>)([\s\S]*?)(<\/li>)/gi;
 const EXACT_LAB_QUESTION = 'How is the volume of gas produced in a vinegar and tablet reaction systematically tested and measured?';
@@ -427,7 +445,7 @@ export function extractVoiceLines(o: any): VoiceSlot[] {
 /** Keeps a rewritten line only when it still fits the field's rules; otherwise keeps the original. */
 export function acceptVoiceLine(slot: VoiceSlot, next: unknown): string {
   const text = typeof next === 'string' ? next.trim() : '';
-  if (!text || text.length > 400 || /<(?!\/?mark\b)[^>]+>/i.test(text)) return slot.text;
+  if (!text || text.includes("\u2014") || text.length > 400 || /<(?!\/?mark\b)[^>]+>/i.test(text)) return slot.text;
   if (slot.kind === 'question') return /\?\s*$/.test(text) ? text : slot.text;
   if (sentenceCount(text) !== 1) return slot.text;
   if (slot.prefix && !text.startsWith(slot.prefix)) return slot.text;
@@ -453,32 +471,13 @@ export function applyVoiceLines(o: any, slots: VoiceSlot[], lines: unknown[]): a
   return out;
 }
 
-export const VOICE_PROMPT = `Rewrite each line of these class notes so it sounds exactly like this high-school student wrote it. Return a JSON object {"lines": [...]} with exactly one rewritten line for each input line, in the same order. Keep every fact correct and the same meaning; do not add facts. Each line stays exactly ONE sentence (questions stay one question ending in "?"). If a line starts with "Within the lesson", "I learned that", or "I also learned that", keep that exact start. Keep equations, numbers, and units exactly as written. Do not use abbreviations with periods like "e.g." or "U.S.".
-Highlights: when an input line has <mark data-color="COLOR">...</mark> tags, the rewritten line must also wrap its important phrases in <mark data-color="COLOR"> tags with the same color, covering most of the words but leaving small connecting words outside. Never add marks to a line that had none, and use no other HTML.
-
-How the student writes:
-- Slightly wordy, plain sentences that run on a little with "which", "so", "since", "such that", "that means", "instead of", "w/".
-- Openings they use, rotated so two lines in a row never start the same: "By ___, you are able to determine ___", "Using ___, you are able to ___", "Furthermore, in order to ___, you just ___", "Some ___ require ___", "Although this is the case, when ___", "However, if ___, then ___", "Every time we ___, we ___", "___ means ___", "If ___, that means ___".
-- Plain kid words, never polished words like "regulate", "mechanisms", "naturally", "specifically", "utilizing", "embedded", "forces", "entire", "net", "facilitates", "crucial", "various", "overall".
-- A little awkward and not perfectly smooth, like real notes; no slang, no "basically", no "kind of", no spelling mistakes.
-- Shortcuts: HT for horizontal tangent, VT for vertical tangent, rxn for reaction in chemistry, w/ for with.
-
-Examples (AI line -> student line):
-AI: An ionic bond happens when a metal transfers electrons to a nonmetal.
-Student: By looking at which elements are in the compound, you are able to determine the bond such that a metal w/ a nonmetal makes it ionic since electrons are transferred over.
-AI: Smaller ionic sizes also mean that lattice energy increases.
-Student: Although this is the case, when the ions are bigger the distance goes up so the lattice energy would be lower.
-AI: Metallic bonds use a sea of electrons that conducts electricity easily.
-Student: Furthermore, in order to tell if it is metallic, you just check if it is only metals, which has the sea of electrons that lets it conduct.
-AI: Substitutional alloys form when the metal atoms have similar sizes.
-Student: Some alloys require the atoms to be similar in size which is substitutional.
-AI: Implicit differentiation is used for equations containing both x and y.
-Student: Equations such that it mixes x and y terms usually require implicit differentiation.
-AI: The second derivative describes the concavity of the graph.
-Student: Finding the second derivative means to differentiate the first derivative another time or on the graph the slope of f'(x).
-AI: <mark data-color="blue">Differentiability guarantees continuity</mark> at that point.
-Student: If a function is <mark data-color="blue">differentiable at a point</mark> that means it is <mark data-color="blue">always continuous there</mark> as well.
-
+export const VOICE_PROMPT = PLAIN_WRITING_RUBRIC + `Rewrite each input line using the latest writing rubric, not the older wordy student examples. Return a JSON object {"lines": [...]} with exactly one rewritten line for each input line, in the same order. Preserve facts, meaning, numbers, units, and equations. Each line stays ONE complete sentence, questions end with a question mark. Keep the exact starts I learned that and I also learned that when present; the required word that is exempt only within those starts. Keep Within the lesson when present. Use no em dashes. Do not force Furthermore, However, such that, you just, or you are able to into sentences.
+Highlights: retain the input mark colors and wrap important phrases in <mark data-color="COLOR"> tags, covering most content while leaving small connecting words outside. Never add marks to unmarked lines. Use no other HTML. Avoid abbreviations with internal periods.
+Examples for style only, never as lesson facts:
+Definition: Ionic bonds form when metals give electrons to nonmetals.
+Method: Check the first derivative to find your tangent slope.
+Condition: Larger ions sit farther apart, so their attraction weakens.
+Reflection: I learned that active transport uses energy.
 Lines to rewrite (JSON array):
 `;
 
